@@ -5,12 +5,13 @@ import { z } from "zod";
 import { aiRoute, body, isMock } from "@/lib/ai/http";
 import { gatherFacts } from "@/lib/ai/planner";
 import { savedCount } from "@/lib/ai/saved";
-import { SCENARIO } from "@/lib/ai/scenarios";
+import { SCENARIO, walkUps } from "@/lib/ai/scenarios";
 import { runReplan } from "@/lib/ai/replan";
 import { AiError, MockStore, mockStore } from "@/lib/ai/store";
 
 const schema = z.object({
-  action: z.enum(["state", "approve", "dropout", "warm", "reset", "alert"]),
+  action: z.enum(["state", "approve", "dropout", "warm", "reset", "alert", "surge"]),
+  count: z.number().int().min(1).max(60).default(20),
   mission_id: z.uuid().default(SCENARIO.breadMission),
   plan_version_id: z.uuid().optional(),
   user_id: z.uuid().optional(),
@@ -56,6 +57,16 @@ export const POST = aiRoute(async (request) => {
         + "The supply hub at the community center is outside the warned area and stays open. Move any work or delivery routes along the waterfront; keep volunteers away from the water.";
       const result = await runReplan(input.mission_id, reason, store);
       return { ok: true, message: "Sent a SIMULATED flood warning to the replanner. Approve the result to apply it.", ...result };
+    }
+    case "surge": {
+      // Simulated walk-ups join the mission's group by QR, then the replanner absorbs them.
+      const mission = s.missions.find((m) => m.id === input.mission_id);
+      if (!mission) throw new AiError(404, "Mission not found.");
+      const added = walkUps(input.count, { starts_at: mission.starts_at, ends_at: mission.ends_at });
+      s.members.set(mission.group_id, [...(s.members.get(mission.group_id) ?? []), ...added]);
+      const reason = `SURGE: ${added.length} walk-up volunteers just joined by QR (simulated; training not verified). Put them to work safely.`;
+      const result = await runReplan(input.mission_id, reason, store);
+      return { ok: true, message: `${added.length} simulated walk-ups joined. The replanner proposed changes; approve to apply.`, ...result };
     }
     case "warm": {
       const ctx = await store.missionContext(input.mission_id);

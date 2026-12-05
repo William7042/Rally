@@ -24,6 +24,7 @@ With `NEXT_PUBLIC_MOCK=1` these routes still run the real agents, against the in
 - **`approve`:** applies the latest pending plan. It works like `approve_plan` in the database.
 - **`dropout`:** the first driver taps "Can't do it". Pass `user_id` to pick someone else.
 - **`warm`:** fetches the weather, alerts and places for a mission ahead of time.
+- **`surge`:** adds `count` simulated walk-up volunteers (20 by default) to the mission's group, then runs the replanner to absorb them.
 - **`alert`:** sends a clearly labeled SIMULATED flood warning to the replanner. Pass the Red Hook relief mission `9a000000-0000-4000-8000-000000000013`.
 - **`reset`:** puts all the mock data back to the start.
 
@@ -53,6 +54,12 @@ Before the demo, run `warm` once for each demo mission on working Wi-Fi. Committ
 - **`planner.ts`, `replan.ts`, `help.ts`, `check.ts`:** the four agents.
 - **`fallback.ts`:** the saved sample plan used when the AI or Wi-Fi fails.
 - **`store.ts`, `store-supabase.ts`, `http.ts`:** the mock and live data stores, and the route wrapper. The live store uses `SUPABASE_SERVICE_ROLE_KEY` on the server, after checking the caller's role.
+
+## Disaster features
+
+- **Red Cross service lines:** relief plans are organized like a real operation. Each task title starts with its line: Distribution, Feeding, Shelter support, Logistics or Volunteer intake.
+- **Shift limits:** a hard rule, after NIOSH's advice to cap hours per day and allow breaks. Each volunteer works at most `RALLY_MAX_SHIFT_HOURS` (4 by default) in 24 h, with a 15-minute break after `RALLY_MAX_CONTINUOUS_HOURS` (3 by default) in a row.
+- **Walk-up surge:** walk-ups are members whose `notes` start with `Walk-up volunteer:`. Their training isn't verified, so a hard rule keeps them off driving and certified tasks. The replanner grows existing teams and adds simple untrained work, each with an experienced member.
 
 ## Safety
 

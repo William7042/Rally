@@ -39,7 +39,7 @@ export function affectedTasks(ctx: MissionContext, reason: string): Map<UUID, st
     const gone = active.filter((a) => !ctx.members.some((m) => m.user_id === a.user_id));
     if (gone.length) affected.set(t.id, "an assignee left the group");
   }
-  const broad = /weather|rain|storm|wind|heat|cold|snow|flood|alert|tide|closed|cancel|late|delay|change/i.test(reason) || ctx.reports.length > 0;
+  const broad = /weather|rain|storm|wind|heat|cold|snow|flood|alert|tide|closed|cancel|late|delay|change|surge|joined|walk-?up|new volunteers/i.test(reason) || ctx.reports.length > 0;
   if (broad || !affected.size) {
     for (const t of live) if (!affected.has(t.id) && t.status !== "submitted") affected.set(t.id, `may be affected: ${reason || "conditions changed"}`);
   }
@@ -56,8 +56,14 @@ const toOut = (t: Task, ctx: MissionContext): TaskOut => ({
     .map((a) => ({ user_id: a.user_id, reason: a.reason })),
 });
 
+export const MAX_LIVE_TASKS = 10;
+
 export function validateReplan(out: ReplanOut, ctx: MissionContext, affected: Map<UUID, string>): string[] {
   const errors: string[] = [];
+  const live = ctx.tasks.filter((t) => !FINAL.has(t.status)).length;
+  const adds = out.changes.filter((c) => c.op === "add").length;
+  const cancels = out.changes.filter((c) => c.op === "cancel").length;
+  if (live + adds - cancels > MAX_LIVE_TASKS) errors.push(`At most ${MAX_LIVE_TASKS} live tasks in a mission; you'd have ${live + adds - cancels}. Grow existing teams instead.`);
   const taken = cloneBusy(ctx);
   for (const c of out.changes) {
     const existing = ctx.tasks.find((t) => t.id === c.task_id);
@@ -177,6 +183,7 @@ export async function runReplan(missionId: UUID, reason: string, store: Store, o
 - For a dropout, use op "reassign" with task_id and task: null, OR op "update" with the full corrected task. Find replacements with find_candidates, passing the task's task_id (people who declined are left out for you) and give each new person a one-line "why you" reason.
 - If the reason is a warning or hazard (real or marked SIMULATED), change only the tasks inside the warned area or whose route crosses it. Prefer moving them to a safe site (the hub, a staging site, or remote work) over cancelling. Tasks at sites the reason says are safe keep running, with one added safety step if useful. Say what changed in "why". Keep the word "Simulated" for drills.
 - ${TIME_RULE()}
+- If new walk-up volunteers joined (a surge), put them to work safely: raise people_needed on tasks that can use more hands, and add simple tasks that need no training (sorting, packing, greeting, setup) at safe sites. Walk-ups' training is not verified: never give them driving, first aid, food handling or other trained roles, and put each new team with at least one experienced member. Keep each change small and say how many walk-ups each task absorbs.
 - Use "cancel" only when a task can't be done safely. Use "add" (task_id "") only when a new task is truly needed.
 - People who already accepted stay on their task.
 - Keep each task's existing steps unless the change requires new ones; at most 5 steps including proof.

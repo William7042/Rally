@@ -48,6 +48,16 @@ export interface RuleContext {
   ignoreTaskId?: string;
 }
 
+/**
+ * Shift limits, after NIOSH's advice to cap hours per 24 h and allow breaks.
+ * Defaults suit a volunteer shift; set RALLY_MAX_SHIFT_HOURS / RALLY_MAX_CONTINUOUS_HOURS to change them.
+ */
+export const shiftLimits = () => ({
+  dailyMinutes: 60 * Number(process.env.RALLY_MAX_SHIFT_HOURS || 4),
+  continuousMinutes: 60 * Number(process.env.RALLY_MAX_CONTINUOUS_HOURS || 3),
+  breakMinutes: 15,
+});
+
 const TRANSPORT: Transport[] = ["none", "bike", "car", "truck"];
 const LIFTING: Lifting[] = ["none", "light", "heavy"];
 export const STALE_LOCATION_MS = 2 * 60 * 1000;
@@ -116,16 +126,47 @@ export function hardFailures(member: Member, task: TaskShape, ctx: RuleContext):
     fails.push("task involves stairs");
   }
 
+  // Walk-ups' training isn't verified yet (see WALK_UP_NOTE in scenarios.ts): no driving or certified work.
+  if (member.notes.startsWith("Walk-up volunteer:") && (isDriving(task) || task.req_certs.length)) {
+    fails.push("walk-up: training not verified");
+  }
+
   if (member.age_band === "minor") {
     if (isDriving(task)) fails.push("under 18: no driving tasks");
     if (task.people_needed < 2) fails.push("under 18: no solo tasks");
   }
 
-  const clash = (ctx.busy.get(member.user_id) ?? []).some(
-    (b) => b.task_id !== ctx.ignoreTaskId && b.start < slot.end && slot.start < b.end,
-  );
-  if (clash) fails.push("double-booked");
+  // Only skip the task being re-checked. Draft slots have no task_id and must still count.
+  const others = (ctx.busy.get(member.user_id) ?? []).filter((b) => ctx.ignoreTaskId === undefined || b.task_id !== ctx.ignoreTaskId);
+  if (others.some((b) => b.start < slot.end && slot.start < b.end)) fails.push("double-booked");
+  else fails.push(...shiftFailures(others, slot));
   return fails;
+}
+
+/** Too many hours in 24 h, or too long without a break. */
+export function shiftFailures(others: Interval[], slot: Interval): string[] {
+  const limits = shiftLimits();
+  const day = 24 * 60 * 60_000;
+  const minutes = (i: Interval) => (i.end - i.start) / 60_000;
+  const inDay = others.filter((b) => b.end > slot.end - day && b.start < slot.start + day);
+  const total = inDay.reduce((sum, b) => sum + minutes(b), 0) + minutes(slot);
+  if (total > limits.dailyMinutes) return [`would pass the ${limits.dailyMinutes / 60}-hour shift limit`];
+
+  // Join work separated by less than a short break into one block.
+  const gap = limits.breakMinutes * 60_000;
+  const all = [...inDay, slot].sort((a, b) => a.start - b.start);
+  let block = { ...all[0] };
+  for (const next of all.slice(1)) {
+    if (next.start - block.end < gap) block.end = Math.max(block.end, next.end);
+    else {
+      if (block.start <= slot.start && slot.end <= block.end) break;
+      block = { ...next };
+    }
+  }
+  if (minutes(block) > limits.continuousMinutes) {
+    return [`needs a ${limits.breakMinutes}-minute break after ${limits.continuousMinutes / 60} hours`];
+  }
+  return [];
 }
 
 const words = (text: string) => new Set(text.toLowerCase().match(/[a-z]{3,}/g) ?? []);

@@ -107,3 +107,26 @@ test("rankCandidates drops everyone who fails a hard rule", () => {
   const ranked = rankCandidates([m({ user_id: "a", transport: "bike" }), m({ user_id: "b", transport: "car" })], task, ctx());
   assert.deepEqual(ranked.map((c) => c.user_id), ["b"]);
 });
+
+test("shift limits: 4 hours a day, and a 15-minute break after 3 hours in a row", () => {
+  const at = (h: number, m = 0) => Date.parse(`2026-12-05T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00Z`);
+  const t = (h: number, minutes: number, m = 0): TaskShape => ({ ...task, req_transport: "none", starts_at: new Date(at(h, m)).toISOString(), minutes });
+  const busy = (...ranges: [number, number][]) => new Map([["u-base", ranges.map(([s, e]) => ({ start: at(s), end: at(e) }))]]);
+  // 3 h already today + 1 h more = 4 h: allowed. + 1.5 h: over the limit.
+  assert.deepEqual(hardFailures(m({}), t(16, 60), ctx({ busy: busy([10, 13]) })), []);
+  assert.deepEqual(hardFailures(m({}), t(16, 90), ctx({ busy: busy([10, 13]) })), ["would pass the 4-hour shift limit"]);
+  // Back to back: 2.5 h then 1 h starting 5 min later = 3.5 h with no break.
+  assert.deepEqual(hardFailures(m({}), t(12, 60, 35), ctx({ busy: new Map([["u-base", [{ start: at(10), end: at(12, 30) }]]]) })),
+    ["needs a 15-minute break after 3 hours"]);
+  // The same with a 20-minute gap is fine.
+  assert.deepEqual(hardFailures(m({}), t(12, 60, 50), ctx({ busy: new Map([["u-base", [{ start: at(10), end: at(12, 30) }]]]) })), []);
+  // Limits are configurable.
+  process.env.RALLY_MAX_SHIFT_HOURS = "8";
+  assert.deepEqual(hardFailures(m({}), t(16, 90), ctx({ busy: busy([10, 13]) })), []);
+  delete process.env.RALLY_MAX_SHIFT_HOURS;
+});
+
+test("double-booking counts draft slots that have no task id yet", () => {
+  const draftSlot = new Map([["u-base", [{ start: Date.parse("2026-12-05T21:00:00Z"), end: Date.parse("2026-12-05T21:30:00Z") }]]]);
+  assert.deepEqual(hardFailures(m({ transport: "car" }), task, ctx({ busy: draftSlot })), ["double-booked"]);
+});
