@@ -51,7 +51,9 @@ export async function gatherFacts(ctx: MissionContext, store: Store) {
   const results = await Promise.all(checks.map(async ([tool, p]) => {
     const r = await p;
     await store.log(m.id, tool, describeExternal(r)).catch(() => undefined);
-    return [tool, r.ok ? { source: r.source, fetched_at: r.fetched_at, data: r.data } : { source: r.source, result: r.note }] as const;
+    return [tool, r.ok
+      ? { source: r.source, fetched_at: r.fetched_at, data: r.data, ...(r.saved_copy ? { saved_copy: true } : {}) }
+      : { source: r.source, result: r.note }] as const;
   }));
   return Object.fromEntries(results);
 }
@@ -189,7 +191,7 @@ export async function saveDraftPlan(plan: PlanOut, ctx: MissionContext, store: S
   return { id, warnings };
 }
 
-export async function runPlanner(missionId: UUID, store: Store, options: { client?: ModelClient; deadlineMs?: number } = {}): Promise<PlanResult> {
+export async function runPlanner(missionId: UUID, store: Store, options: { client?: ModelClient; deadlineMs?: number; singleAssignee?: boolean } = {}): Promise<PlanResult> {
   const started = Date.now();
   const ctx = await store.missionContext(missionId);
   await store.log(missionId, "planner", `Planning: "${ctx.mission.goal.slice(0, 120)}"`);
@@ -205,16 +207,25 @@ export async function runPlanner(missionId: UUID, store: Store, options: { clien
       name: "rally_plan",
       missionId,
       store,
-      instructions: planInstructions(ctx),
+      instructions: planInstructions(ctx) + (options.singleAssignee ? "\nUse one volunteer per task card (people_needed: 1)." : ""),
       input: planInput(ctx, facts),
       tools: missionTools(ctx).filter((t) => ["geocode", "find_places", "get_route"].includes(t.name)),
       maxToolCalls: 4,
       schema: planOut,
-      validate: (plan) => validateTasks(plan, ctx),
+      validate: (plan) => [
+        ...validateTasks(plan, ctx),
+        ...(options.singleAssignee && plan.tasks.some((task) => task.people_needed !== 1)
+          ? ["Use one volunteer per task card."] : []),
+      ],
       client: options.client,
       deadlineMs: options.deadlineMs ?? 26_000,
     });
-    draft = { ...tasks.output, tasks: tasks.output.tasks.map((t) => ({ ...t, assignees: [] })) };
+    draft = {
+      ...tasks.output,
+      tasks: tasks.output.tasks.map((t) => ({
+        ...t, people_needed: options.singleAssignee ? 1 : t.people_needed, assignees: [],
+      })),
+    };
   } catch (error) {
     const reason = error instanceof Error ? error.message : "unknown error";
     await store.log(missionId, "planner", `AI planning failed (${reason}); using the saved fallback plan.`);

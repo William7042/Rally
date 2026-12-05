@@ -72,7 +72,7 @@ export function validateReplan(out: ReplanOut, ctx: MissionContext, affected: Ma
       if (existing.status === "verified") { errors.push(`"${existing.title}" is verified and must not change`); continue; }
       if (!affected.has(existing.id)) { errors.push(`"${existing.title}" is not affected; leave it alone`); continue; }
     }
-    if (c.op === "cancel") continue;
+    if (c.op === "cancel" || (c.op === "reassign" && !c.task)) continue;
     if (!c.task) { errors.push(`${c.op} "${existing?.title ?? "new task"}" needs the full task`); continue; }
     errors.push(...taskErrors(c.task, ctx, taken, `"${c.task.title}"`, existing?.id));
     reserve(taken, c.task, existing?.id);
@@ -153,10 +153,25 @@ export function ruleRepair(ctx: MissionContext, affected: Map<UUID, string>): Re
   return { summary: "Refilled open spots with the best qualified members.", changes, warnings: [] };
 }
 
-export async function runReplan(missionId: UUID, reason: string, store: Store, options: { client?: ModelClient } = {}) {
+export async function runReplan(missionId: UUID, reason: string, store: Store, options: {
+  client?: ModelClient;
+  deadlineMs?: number;
+  dropoutTaskId?: UUID;
+  singleAssignee?: boolean;
+} = {}) {
   const started = Date.now();
   const ctx = await store.missionContext(missionId);
   const affected = affectedTasks(ctx, reason);
+  if (options.dropoutTaskId) {
+    for (const taskId of affected.keys()) {
+      if (taskId !== options.dropoutTaskId) affected.delete(taskId);
+    }
+  }
+  if (options.singleAssignee) {
+    for (const task of ctx.tasks) {
+      if (task.status === "submitted") affected.delete(task.id);
+    }
+  }
   await store.log(missionId, "replanner", `Replanning (${reason || "change reported"}): ${affected.size} task(s) affected`);
 
   let out: ReplanOut;
@@ -167,12 +182,22 @@ export async function runReplan(missionId: UUID, reason: string, store: Store, o
   } else {
     try {
       const m = ctx.mission;
-      const [weather, alerts] = await Promise.all([
-        getWeather({ lat: m.lat, lng: m.lng, start: m.starts_at, end: m.ends_at }),
-        getAlerts(m),
-      ]);
-      await store.log(missionId, "get_weather", describeExternal(weather));
-      await store.log(missionId, "get_alerts", describeExternal(alerts));
+      const checkedData = {};
+      if (!options.dropoutTaskId) {
+        const [weather, alerts] = await Promise.all([
+          getWeather({ lat: m.lat, lng: m.lng, start: m.starts_at, end: m.ends_at }),
+          getAlerts(m),
+        ]);
+        await store.log(missionId, "get_weather", describeExternal(weather));
+        await store.log(missionId, "get_alerts", describeExternal(alerts));
+        Object.assign(checkedData, {
+          weather: weather.ok ? { source: weather.source, fetched_at: weather.fetched_at, summary: weather.data.summary } : weather.note,
+          alerts: alerts.ok ? alerts.data : alerts.note,
+        });
+      }
+      const toolNames = options.dropoutTaskId
+        ? ["find_candidates", "get_mission_state"]
+        : ["find_candidates", "geocode", "find_places", "get_route", "get_weather", "get_alerts", "get_tides", "get_disaster_context"];
       const result = await runAgent({
         name: "rally_replan",
         missionId,
@@ -189,7 +214,9 @@ export async function runReplan(missionId: UUID, reason: string, store: Store, o
 - Keep each task's existing steps unless the change requires new ones; at most 5 steps including proof.
 - Explain each change in "why" and give a one-sentence summary the organizer will read before approving.
 - ${PLAN_SAFETY}
-- ${DATA_RULE}`,
+- ${DATA_RULE}
+${options.singleAssignee ? "Use one volunteer per task card (people_needed: 1). Leave submitted tasks alone." : ""}
+${options.dropoutTaskId ? "This is a roster-only repair. Call find_candidates and return exactly one reassign for the affected task. Include the selected volunteer in the full task's assignees, or use null if there is no candidate." : ""}`,
         input: JSON.stringify({
           reason: asData("replan reason", reason),
           affected: [...affected].map(([task_id, why]) => ({ task_id, why })),
@@ -197,17 +224,23 @@ export async function runReplan(missionId: UUID, reason: string, store: Store, o
           local_time_zone: zone(),
           mission_window_local: `${localTime(ctx.mission.starts_at)} to ${localTime(ctx.mission.ends_at)}`,
           members: ctx.members.map(memberView),
-          checked_data: {
-            weather: weather.ok ? { source: weather.source, fetched_at: weather.fetched_at, summary: weather.data.summary } : weather.note,
-            alerts: alerts.ok ? alerts.data : alerts.note,
-          },
+          checked_data: checkedData,
         }),
-        tools: missionTools(ctx).filter((t) => ["find_candidates", "geocode", "find_places", "get_route", "get_weather", "get_disaster_context"].includes(t.name)),
+        tools: missionTools(ctx).filter((t) => toolNames.includes(t.name)),
         schema: replanOut,
-        validate: (o) => validateReplan(o, ctx, affected),
+        validate: (o) => [
+          ...validateReplan(o, ctx, affected),
+          ...(options.singleAssignee && o.changes.some((change) => change.task && change.task.people_needed !== 1)
+            ? ["Use one volunteer per task card."] : []),
+          ...(options.dropoutTaskId && (o.changes.length !== 1 || o.changes[0].op !== "reassign" || o.changes[0].task_id !== options.dropoutTaskId)
+            ? ["Return exactly one reassignment for the dropout task."] : []),
+        ],
         client: options.client,
-        deadlineMs: 35_000,
+        deadlineMs: options.deadlineMs ?? 35_000,
       });
+      if ((options.singleAssignee || options.dropoutTaskId) && result.errors.length) {
+        throw new Error("The proposal did not pass Rally's plan checks.");
+      }
       out = result.output;
       usedAi = true;
     } catch (error) {

@@ -1,4 +1,4 @@
-import type { TaskStatus } from "@/lib/types";
+import type { PlanTask, TaskStatus } from "@/lib/types";
 
 export const enabled =
   process.env.NEXT_PUBLIC_MOCK === "1" && process.env.NEXT_PUBLIC_DEMO === "1";
@@ -8,6 +8,13 @@ export const names = {
   noor: "Noor Ali",
 };
 export type Person = keyof typeof names;
+export const beachCenter = { lat: 40.5834, lng: -73.8159 };
+export const beachSites: Record<string, { lat: number; lng: number }> = {
+  shore: { lat: 40.5832, lng: -73.8153 },
+  drive: { lat: 40.5841, lng: -73.8181 },
+  count: { lat: 40.5842, lng: -73.8177 },
+};
+
 export type Job = {
   id: string;
   title: string;
@@ -23,6 +30,22 @@ export type Job = {
   lng?: number;
   proof?: string;
   note?: string;
+  startsAt?: string;
+  minutes?: number;
+  requires?: PlanTask["requires"];
+  proofNeeded?: boolean;
+  declined?: Person[];
+};
+export type PlanActivity = {
+  source: "ai" | "saved" | "rules";
+  summary: string;
+  warnings: string[];
+  activity: string[];
+};
+export type Proposal = PlanActivity & {
+  startsAt: string;
+  jobs: Job[];
+  changedJobIds?: string[];
 };
 export type Show = {
   goal: string;
@@ -30,6 +53,9 @@ export type Show = {
   jobs: Job[];
   ping?: Partial<Record<Person, "waiting" | "received">>;
   repair: boolean;
+  repairTaskId?: string;
+  startsAt?: string;
+  plan?: PlanActivity;
   moving: boolean;
   tick: number;
   sharing: Record<Person, boolean>;
@@ -44,6 +70,9 @@ export function initial(): Show {
     jobs: [],
     ping: {},
     repair: false,
+    repairTaskId: undefined,
+    startsAt: undefined,
+    plan: undefined,
     moving: false,
     tick: 0,
     sharing: { maya: false, sam: false, noor: false },
@@ -121,10 +150,18 @@ export function listen(refresh: () => void) {
     window.removeEventListener(key, refresh);
   };
 }
+export function isDrivingJob(job: Job) {
+  return job.id === "drive" || job.requires?.transport === "car" || job.requires?.transport === "truck";
+}
+
 export function decline(s: Show, j: Job) {
   const before = j.owner;
+  if (Object.hasOwn(names, before)) j.declined = [...new Set([...(j.declined ?? []), before as Person])];
   j.owner = "";
   j.status = "open";
-  if (j.id === "drive" && before === "sam") s.repair = true;
+  if (isDrivingJob(j) && !s.repair) {
+    s.repair = true;
+    s.repairTaskId = j.id;
+  }
   s.log.unshift(j.title + " needs a volunteer.");
 }

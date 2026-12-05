@@ -30,7 +30,7 @@ type View = {
 };
 export default function MemberView({ actor }: { actor?: string }) {
   const person =
-    enabled && (actor === "maya" || actor === "sam") ? actor : undefined;
+    enabled && (actor === "maya" || actor === "sam" || actor === "noor") ? actor : undefined;
   const [view, setView] = useState<View>(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -66,7 +66,7 @@ export default function MemberView({ actor }: { actor?: string }) {
           mission: s.stage === "active" ? s.goal : "",
           tasks:
             s.stage === "active"
-              ? s.jobs.filter((j) => j.owner === person)
+              ? s.jobs.filter((j) => j.owner === person && j.status !== "cancelled")
               : [],
           sharing: s.sharing[person],
           demo: true,
@@ -189,7 +189,8 @@ export default function MemberView({ actor }: { actor?: string }) {
           const j = s.jobs.find((j) => j.id === id);
           if (!j || s.stage !== "active") throw Error("This task has changed.");
           if (action === "join") {
-            if (j.status !== "open" || (s.repair && j.id === "drive"))
+            if (j.status !== "open" || j.declined?.includes(person)
+              || (s.repair && j.id === (s.repairTaskId ?? "drive")))
               throw Error("This opening changed.");
             j.owner = person;
             j.status = "accepted";

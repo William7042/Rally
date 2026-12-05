@@ -119,7 +119,10 @@ export async function runAgent<T>(run: AgentRun<T>): Promise<AgentResult<T>> {
       tools: toolCalls < maxCalls && tools.length ? tools : undefined,
       text: { format: zodTextFormat(run.schema as never, run.name) },
       ...(process.env.OPENAI_REASONING_EFFORT ? { reasoning: { effort: process.env.OPENAI_REASONING_EFFORT } } : {}),
-    }, { timeout: Math.min(remaining, 30_000) });
+    }, {
+      timeout: Math.min(remaining, 30_000),
+      signal: AbortSignal.timeout(remaining),
+    });
 
     input.push(...toResponseInputItems(response.output as never));
     const calls = response.output.filter((item) => item.type === "function_call");
