@@ -1,0 +1,336 @@
+import type {
+  AiVerdict, Assignment, Group, GroupInput, Location, LocationInput, Mission,
+  MissionDetails, MissionInput, PlanChanges, PlanVersion, Profile, ProfileInput,
+  ReviewDecision, Submission, Task, TaskAction, TaskStatus, UUID,
+} from "../types";
+import { demo, DEMO_EMAIL, DEMO_USER_ID } from "./fixtures";
+
+export interface Session {
+  user: { id: UUID; email: string };
+  access_token: string;
+}
+
+export interface GroupMember extends Profile {
+  role: "organizer" | "member";
+  availability: string;
+}
+
+const state = structuredClone(demo);
+const accounts = new Map([[DEMO_EMAIL, DEMO_USER_ID]]);
+const listeners = new Map<UUID, Set<() => void>>();
+let session = demoSession(DEMO_EMAIL, DEMO_USER_ID);
+
+function demoSession(email: string, id: UUID): Session {
+  return { user: { email, id }, access_token: "simulated-session" };
+}
+
+function mockOnly() {
+  if (process.env.NEXT_PUBLIC_MOCK !== "1") {
+    throw new Error("Rally's data client currently requires NEXT_PUBLIC_MOCK=1.");
+  }
+}
+
+function getRow<T>(rows: T[], predicate: (row: T) => boolean, label: string): T {
+  const row = rows.find(predicate);
+  if (!row) throw new Error(`${label} not found.`);
+  return row;
+}
+
+function activeUser() {
+  mockOnly();
+  return session.user.id;
+}
+
+function now() {
+  return new Date().toISOString();
+}
+
+function emit(missionId: UUID) {
+  listeners.get(missionId)?.forEach((callback) => queueMicrotask(callback));
+}
+
+export async function getSession(): Promise<Session> {
+  mockOnly();
+  return structuredClone(session);
+}
+
+export async function signIn(email: string, _password: string): Promise<Session> {
+  mockOnly();
+  const address = email.trim().toLowerCase();
+  const id = accounts.get(address);
+  if (!id) throw new Error("Simulated account not found.");
+  session = demoSession(address, id);
+  return getSession();
+}
+
+export async function signUp(email: string, _password: string): Promise<Session> {
+  mockOnly();
+  const address = email.trim().toLowerCase();
+  if (!address) throw new Error("Enter an email address.");
+  if (accounts.has(address)) throw new Error("Simulated account already exists.");
+  const id = crypto.randomUUID();
+  accounts.set(address, id);
+  session = demoSession(address, id);
+  return getSession();
+}
+
+export async function getMyGroups(): Promise<Group[]> {
+  const userId = activeUser();
+  const groups = state.memberships.filter(({ user_id }) => user_id === userId);
+  return structuredClone(state.groups.filter(({ id }) => groups.some(({ group_id }) => group_id === id)));
+}
+
+export async function getGroup(id: UUID): Promise<Group> {
+  mockOnly();
+  return structuredClone(getRow(state.groups, (group) => group.id === id, "Group"));
+}
+
+export async function getMembers(groupId: UUID): Promise<GroupMember[]> {
+  mockOnly();
+  return structuredClone(state.memberships
+    .filter(({ group_id }) => group_id === groupId)
+    .flatMap(({ user_id, role, availability }) => {
+      const profile = state.profiles.find((item) => item.user_id === user_id);
+      return profile ? [{ ...profile, role, availability }] : [];
+    }));
+}
+
+export async function getMissions(groupId: UUID): Promise<Mission[]> {
+  mockOnly();
+  return structuredClone(state.missions.filter(({ group_id }) => group_id === groupId));
+}
+
+export async function getMission(id: UUID): Promise<MissionDetails> {
+  mockOnly();
+  const mission = getRow(state.missions, (item) => item.id === id, "Mission");
+  const tasks = state.tasks.filter(({ mission_id }) => mission_id === id);
+  const taskIds = new Set(tasks.map((task) => task.id));
+  return structuredClone({
+    mission,
+    tasks,
+    assignments: state.assignments.filter(({ task_id }) => taskIds.has(task_id)),
+    submissions: state.submissions.filter(({ task_id }) => taskIds.has(task_id)),
+    plan_versions: state.plan_versions.filter(({ mission_id }) => mission_id === id),
+    agent_log: state.agent_log.filter(({ mission_id }) => mission_id === id),
+  });
+}
+
+export async function getMyTasks(missionId?: UUID): Promise<Task[]> {
+  const userId = activeUser();
+  const ids = new Set(state.assignments
+    .filter(({ user_id, status }) => user_id === userId && status !== "declined")
+    .map(({ task_id }) => task_id));
+  return structuredClone(state.tasks.filter(({ id, mission_id }) =>
+    ids.has(id) && (missionId === undefined || mission_id === missionId)));
+}
+
+export async function getLocations(missionId: UUID): Promise<Location[]> {
+  const userId = activeUser();
+  const mission = getRow(state.missions, ({ id }) => id === missionId, "Mission");
+  const membership = state.memberships.find(({ group_id, user_id }) =>
+    group_id === mission.group_id && user_id === userId);
+  if (!membership || mission.status === "done") return [];
+
+  const locations = state.locations.filter(({ mission_id }) => mission_id === missionId);
+  if (membership.role === "organizer") return structuredClone(locations);
+
+  const tasks = new Set((await getMyTasks(missionId)).map(({ id }) => id));
+  const teammates = new Set(state.assignments
+    .filter(({ task_id, status }) => tasks.has(task_id) && status === "accepted")
+    .map(({ user_id }) => user_id));
+  return structuredClone(locations.filter(({ user_id }) =>
+    teammates.has(user_id) && state.profiles.some((profile) =>
+      profile.user_id === user_id && profile.age_band === "adult")));
+}
+
+export function subscribeMission(id: UUID, onChange: () => void): () => void {
+  mockOnly();
+  const callbacks = listeners.get(id) ?? new Set();
+  const listener = () => {
+    if (callbacks.has(listener)) onChange();
+  };
+  callbacks.add(listener);
+  listeners.set(id, callbacks);
+
+  return () => {
+    callbacks.delete(listener);
+    if (callbacks.size === 0 && listeners.get(id) === callbacks) listeners.delete(id);
+  };
+}
+
+export async function createGroup(input: GroupInput): Promise<{ group: Group }> {
+  const userId = activeUser();
+  const id = crypto.randomUUID();
+  const group = { ...input, id, join_code: id.slice(0, 8).toUpperCase(), created_at: now() };
+  state.groups.push(group);
+  state.memberships.push({ group_id: id, user_id: userId, role: "organizer", availability: "", created_at: now() });
+  return structuredClone({ group });
+}
+
+export async function joinGroup(code: string): Promise<{ group: Group }> {
+  const userId = activeUser();
+  const group = getRow(state.groups, ({ join_code }) => join_code === code.trim().toUpperCase(), "Group");
+  if (!state.memberships.some(({ group_id, user_id }) => group_id === group.id && user_id === userId)) {
+    state.memberships.push({ group_id: group.id, user_id: userId, role: "member", availability: "", created_at: now() });
+  }
+  return structuredClone({ group });
+}
+
+export async function updateProfile(input: ProfileInput): Promise<{ profile: Profile }> {
+  const userId = activeUser();
+  const index = state.profiles.findIndex(({ user_id }) => user_id === userId);
+  const profile = {
+    ...structuredClone(input),
+    user_id: userId,
+    created_at: state.profiles[index]?.created_at ?? now(),
+  };
+  if (index === -1) state.profiles.push(profile);
+  else state.profiles[index] = profile;
+  return structuredClone({ profile });
+}
+
+export async function createMission(input: MissionInput): Promise<{ mission: Mission }> {
+  mockOnly();
+  getRow(state.groups, ({ id }) => id === input.group_id, "Group");
+  const mission: Mission = {
+    ...input, id: crypto.randomUUID(), status: "draft", created_at: now(),
+    summary: "", why_time: "", supplies: [], risks: [],
+  };
+  state.missions.push(mission);
+  emit(mission.id);
+  return structuredClone({ mission });
+}
+
+export async function approvePlan(
+  id: UUID, approve: boolean, changes?: PlanChanges,
+): Promise<{ ok: true }> {
+  mockOnly();
+  const plan = getRow(state.plan_versions, (item) => item.id === id, "Plan");
+  plan.status = approve ? "approved" : "rejected";
+  if (changes) plan.changes = structuredClone(changes);
+  emit(plan.mission_id);
+  return { ok: true };
+}
+
+const taskStatuses: Record<TaskAction, TaskStatus> = {
+  accept: "accepted", decline: "open", start: "in_progress", help: "needs_help", join: "accepted",
+};
+
+export async function respondToTask(id: UUID, action: TaskAction, note?: string): Promise<{ task: Task }> {
+  const userId = activeUser();
+  const task = getRow(state.tasks, (item) => item.id === id, "Task");
+  const assignment = state.assignments.find(({ task_id, user_id }) => task_id === id && user_id === userId);
+  if (action === "accept" || action === "decline" || action === "join") {
+    const status: Assignment["status"] = action === "decline" ? "declined" : "accepted";
+    if (assignment) {
+      assignment.status = status;
+      if (note !== undefined) assignment.reason = note;
+    } else {
+      state.assignments.push({ task_id: id, user_id: userId, status, reason: note ?? "", created_at: now() });
+    }
+  }
+  task.status = taskStatuses[action];
+  emit(task.mission_id);
+  return structuredClone({ task });
+}
+
+export async function submitTask(id: UUID, photo: File, note = ""): Promise<{ submission: Submission }> {
+  const userId = activeUser();
+  const task = getRow(state.tasks, (item) => item.id === id, "Task");
+  const submission: Submission = {
+    id: crypto.randomUUID(), task_id: id, user_id: userId, created_at: now(),
+    photo_path: `simulated/${photo.name}`, note, ai_verdict: null, ai_note: null, decision: null,
+  };
+  state.submissions.push(submission);
+  task.status = "submitted";
+  emit(task.mission_id);
+  return structuredClone({ submission });
+}
+
+export async function reviewSubmission(id: UUID, decision: ReviewDecision, _note?: string): Promise<{ ok: true }> {
+  mockOnly();
+  const submission = getRow(state.submissions, (item) => item.id === id, "Submission");
+  const task = getRow(state.tasks, ({ id }) => id === submission.task_id, "Task");
+  submission.decision = decision;
+  task.status = decision === "approve" ? "verified" : "in_progress";
+  emit(task.mission_id);
+  return { ok: true };
+}
+
+export async function shareLocation(input: LocationInput): Promise<{ ok: true }> {
+  const userId = activeUser();
+  const mission = getRow(state.missions, ({ id }) => id === input.mission_id, "Mission");
+  if (mission.status === "done") throw new Error("This mission has ended.");
+  getRow(state.memberships, ({ group_id, user_id }) =>
+    group_id === mission.group_id && user_id === userId, "Membership");
+  const index = state.locations.findIndex(({ mission_id, user_id }) =>
+    mission_id === input.mission_id && user_id === userId);
+  const previous = state.locations[index];
+  if (previous && Date.now() - Date.parse(previous.updated_at) < 15_000) return { ok: true };
+
+  const updated_at = now();
+  const next = { ...input, user_id: userId, updated_at, created_at: previous?.created_at ?? updated_at };
+  if (index === -1) state.locations.push(next);
+  else state.locations[index] = next;
+  emit(input.mission_id);
+  return { ok: true };
+}
+
+export async function stopSharingLocation(missionId: UUID): Promise<{ ok: true }> {
+  const userId = activeUser();
+  const index = state.locations.findIndex(({ mission_id, user_id }) =>
+    mission_id === missionId && user_id === userId);
+  if (index !== -1) {
+    state.locations.splice(index, 1);
+    emit(missionId);
+  }
+  return { ok: true };
+}
+
+function simulatePlan(id: UUID, reason?: string): { plan_version_id: UUID } {
+  mockOnly();
+  const mission = getRow(state.missions, (item) => item.id === id, "Mission");
+  const changes: PlanChanges = structuredClone(demo.plan_versions[0].changes);
+  changes.summary = reason ? `Simulated revision for ${mission.goal}: ${reason}` : `Simulated plan for ${mission.goal}`;
+  const plan: PlanVersion = {
+    id: crypto.randomUUID(), mission_id: id, created_at: now(), status: "pending", changes,
+  };
+  state.plan_versions.push(plan);
+  emit(id);
+  return { plan_version_id: plan.id };
+}
+
+export async function planMission(id: UUID): Promise<{ plan_version_id: UUID }> {
+  return simulatePlan(id);
+}
+
+export async function replanMission(id: UUID, reason: string): Promise<{ plan_version_id: UUID }> {
+  return simulatePlan(id, reason);
+}
+
+export async function getHelp(
+  groupId: UUID, _message: string,
+): Promise<{ reply: string; suggestions: { task_id: UUID; why: string }[] }> {
+  mockOnly();
+  const missionIds = new Set(state.missions
+    .filter(({ group_id }) => group_id === groupId)
+    .map(({ id }) => id));
+  const suggestions = state.tasks
+    .filter(({ status, mission_id }) => status === "open" && missionIds.has(mission_id))
+    .slice(0, 3)
+    .map(({ id }) => ({ task_id: id, why: "Simulated · This task has an opening." }));
+  return {
+    reply: suggestions.length ? "Simulated · Here are open tasks in your group." : "Simulated · There are no open tasks in this group.",
+    suggestions,
+  };
+}
+
+export async function checkSubmission(id: UUID): Promise<{ ai_verdict: AiVerdict; ai_note: string }> {
+  mockOnly();
+  const submission = getRow(state.submissions, (item) => item.id === id, "Submission");
+  const task = getRow(state.tasks, ({ id }) => id === submission.task_id, "Task");
+  submission.ai_verdict = "unclear";
+  submission.ai_note = "Simulated · The organizer can review this submission.";
+  emit(task.mission_id);
+  return { ai_verdict: submission.ai_verdict, ai_note: submission.ai_note };
+}
