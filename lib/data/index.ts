@@ -1,5 +1,5 @@
 import type {
-  AiVerdict, Assignment, Group, GroupInput, Location, LocationInput, Mission,
+  AgentLog, AiVerdict, Assignment, Group, GroupInput, Location, LocationInput, Mission,
   MissionDetails, MissionInput, PlanChanges, PlanVersion, Profile, ProfileInput,
   ReviewDecision, Submission, Task, TaskAction, TaskStatus, UUID,
 } from "../types";
@@ -298,51 +298,136 @@ export async function stopSharingLocation(missionId: UUID): Promise<{ ok: true }
   return { ok: true };
 }
 
-function simulatePlan(id: UUID, reason?: string): { plan_version_id: UUID } {
-  const mission = getRow(state.missions, (item) => item.id === id, "Mission");
-  const changes: PlanChanges = structuredClone(demo.plan_versions[0].changes);
-  changes.summary = reason ? `Simulated revision for ${mission.goal}: ${reason}` : `Simulated plan for ${mission.goal}`;
-  const plan: PlanVersion = {
-    id: crypto.randomUUID(), mission_id: id, created_at: now(), status: "pending", changes,
+// Free-text availability fails the hard rule. Empty means always free, matching the AI mock store.
+function windowsOrAlways(availability: string): string {
+  const text = availability.trim();
+  if (!text) return "";
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return Array.isArray(parsed) ? text : "";
+  } catch {
+    return "";
+  }
+}
+
+function missionSnapshot(mission: Mission) {
+  const tasks = state.tasks.filter((task) => task.mission_id === mission.id);
+  const taskIds = new Set(tasks.map((task) => task.id));
+  return {
+    mission,
+    members: state.memberships
+      .filter((membership) => membership.group_id === mission.group_id)
+      .flatMap((membership) => {
+        const profile = state.profiles.find((item) => item.user_id === membership.user_id);
+        if (!profile) return [];
+        return [{
+          user_id: profile.user_id,
+          name: profile.name,
+          role: membership.role,
+          skills: profile.skills,
+          certs: profile.certs,
+          transport: profile.transport,
+          lifting: profile.lifting,
+          mobility: profile.mobility,
+          languages: profile.languages,
+          interests: profile.interests,
+          age_band: profile.age_band,
+          radius_km: profile.radius_km,
+          notes: profile.notes,
+          availability: windowsOrAlways(membership.availability),
+        }];
+      }),
+    tasks,
+    assignments: state.assignments.filter((assignment) => taskIds.has(assignment.task_id)),
+    reports: state.reports.filter((report) => report.mission_id === mission.id),
+    locations: state.locations.filter((location) => location.mission_id === mission.id),
+    submissions: state.submissions.filter((submission) => taskIds.has(submission.task_id)),
   };
-  state.plan_versions.push(plan);
-  emit(id);
-  return { plan_version_id: plan.id };
+}
+
+async function postBridge<T>(body: unknown): Promise<T> {
+  const response = await fetch("/api/ai/bridge", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-rally-mock-user": activeUser(),
+    },
+    body: JSON.stringify(body),
+  });
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok || payload === null) {
+    const message = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+      ? payload.error
+      : "Rally did not finish that request. Try again.";
+    throw new Error(message);
+  }
+  return payload as T;
+}
+
+function keepLog(entries: AgentLog[]) {
+  const seen = new Set(state.agent_log.map((entry) => entry.id));
+  for (const entry of entries) {
+    if (!seen.has(entry.id)) state.agent_log.push(entry);
+  }
+}
+
+interface Planned {
+  plan_version_id: UUID;
+  plan: PlanVersion | null;
+  agent_log: AgentLog[];
+}
+
+function keepPlan(missionId: UUID, result: Planned): { plan_version_id: UUID } {
+  if (!result.plan) throw new Error("The planner did not return a plan. Try again.");
+  const index = state.plan_versions.findIndex((plan) => plan.id === result.plan!.id);
+  if (index === -1) state.plan_versions.push(result.plan);
+  else state.plan_versions[index] = result.plan;
+  keepLog(result.agent_log);
+  emit(missionId);
+  return { plan_version_id: result.plan_version_id };
 }
 
 export async function planMission(id: UUID): Promise<{ plan_version_id: UUID }> {
   if (!mock) return live.api(`missions/${encodeURIComponent(id)}/plan`);
-  return simulatePlan(id);
+  const mission = getRow(state.missions, (item) => item.id === id, "Mission");
+  const result = await postBridge<Planned>({ action: "plan", missions: [missionSnapshot(mission)] });
+  return keepPlan(id, result);
 }
 
 export async function replanMission(id: UUID, reason: string): Promise<{ plan_version_id: UUID }> {
   if (!mock) return live.api(`missions/${encodeURIComponent(id)}/replan`, "POST", { reason });
-  return simulatePlan(id, reason);
+  const mission = getRow(state.missions, (item) => item.id === id, "Mission");
+  const result = await postBridge<Planned>({
+    action: "replan",
+    reason,
+    missions: [missionSnapshot(mission)],
+  });
+  return keepPlan(id, result);
 }
 
 export async function getHelp(
   groupId: UUID, message: string,
 ): Promise<{ reply: string; suggestions: { task_id: UUID; why: string }[] }> {
   if (!mock) return live.api("help", "POST", { group_id: groupId, message });
-  const missionIds = new Set(state.missions
-    .filter(({ group_id }) => group_id === groupId)
-    .map(({ id }) => id));
-  const suggestions = state.tasks
-    .filter(({ status, mission_id }) => status === "open" && missionIds.has(mission_id))
-    .slice(0, 3)
-    .map(({ id }) => ({ task_id: id, why: "Simulated · This task has an opening." }));
-  return {
-    reply: suggestions.length ? "Simulated · Here are open tasks in your group." : "Simulated · There are no open tasks in this group.",
-    suggestions,
-  };
+  const missions = state.missions
+    .filter((mission) => mission.group_id === groupId && mission.status !== "done")
+    .map((mission) => missionSnapshot(mission));
+  return postBridge({ action: "help", group_id: groupId, message, missions });
 }
 
 export async function checkSubmission(id: UUID): Promise<{ ai_verdict: AiVerdict; ai_note: string }> {
   if (!mock) return live.api(`submissions/${encodeURIComponent(id)}/check`);
   const submission = getRow(state.submissions, (item) => item.id === id, "Submission");
-  const task = getRow(state.tasks, ({ id }) => id === submission.task_id, "Task");
-  submission.ai_verdict = "unclear";
-  submission.ai_note = "Simulated · The organizer can review this submission.";
+  const task = getRow(state.tasks, (item) => item.id === submission.task_id, "Task");
+  const mission = getRow(state.missions, (item) => item.id === task.mission_id, "Mission");
+  const result = await postBridge<{ ai_verdict: AiVerdict; ai_note: string; agent_log: AgentLog[] }>({
+    action: "check",
+    submission_id: id,
+    missions: [missionSnapshot(mission)],
+  });
+  submission.ai_verdict = result.ai_verdict;
+  submission.ai_note = result.ai_note;
+  keepLog(result.agent_log);
   emit(task.mission_id);
-  return { ai_verdict: submission.ai_verdict, ai_note: submission.ai_note };
+  return { ai_verdict: result.ai_verdict, ai_note: result.ai_note };
 }
