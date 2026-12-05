@@ -24,6 +24,8 @@ export const SOURCES = {
   alerts: "National Weather Service",
   tides: "NOAA CO-OPS",
   route: "OSRM",
+  declarations: "FEMA (OpenFEMA)",
+  events: "NASA EONET",
 } as const;
 
 const HOUR = 60 * 60 * 1000;
@@ -452,6 +454,91 @@ export function getTides(input: LatLng & { date: string }): Promise<External<Tid
   });
 }
 
+// ---------------------------------------------------------------- disasters
+
+export type Declaration = {
+  disaster_number: number; title: string; incident_type: string; declaration_type: string;
+  declared: string; incident_end: string | null; area: string;
+};
+export type Declarations = { state: string; county: string | null; declarations: Declaration[] };
+
+/** Federal disaster declarations from the last 12 months for the point's county (or statewide). */
+export function getDeclarations(input: LatLng): Promise<External<Declarations>> {
+  return run(SOURCES.declarations, `fema:${key(input)}`, 6 * HOUR, async () => {
+    // FEMA lists declarations by state and county, so find those first (Nominatim reverse).
+    const where = (await getJson(`https://nominatim.openstreetmap.org/reverse?${new URLSearchParams({
+      lat: String(r4(input.lat)), lon: String(r4(input.lng)), format: "jsonv2", zoom: "10",
+    })}`)) as { address?: Record<string, string> };
+    const code = where?.address?.["ISO3166-2-lvl4"] ?? "";
+    if (!/^US-[A-Z]{2}$/.test(code)) throw new NotChecked("FEMA declarations only cover the US");
+    const state = code.slice(3);
+    const county = where.address?.county?.replace(/\s+(County|Parish|Borough|Census Area)$/i, "") ?? null;
+    const since = new Date(Date.now() - 365 * 24 * HOUR).toISOString();
+    const params = new URLSearchParams({
+      $filter: `state eq '${state}' and declarationDate ge '${since}'`,
+      $orderby: "declarationDate desc",
+      $top: "200",
+      $select: "disasterNumber,declarationTitle,incidentType,declarationType,declarationDate,incidentEndDate,designatedArea",
+    });
+    const body = (await getJson(`https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries?${params}`)) as {
+      DisasterDeclarationsSummaries?: Record<string, unknown>[];
+    };
+    if (!Array.isArray(body?.DisasterDeclarationsSummaries)) throw new NotChecked("unreadable response");
+    const seen = new Set<number>();
+    const declarations: Declaration[] = [];
+    for (const d of body.DisasterDeclarationsSummaries) {
+      const area = String(d.designatedArea ?? "");
+      const here = area === "Statewide" || (county !== null && area.toLowerCase().startsWith(`${county.toLowerCase()} (`));
+      const number = Number(d.disasterNumber);
+      if (!here || seen.has(number)) continue;
+      seen.add(number);
+      declarations.push({
+        disaster_number: number, title: String(d.declarationTitle ?? ""), incident_type: String(d.incidentType ?? ""),
+        declaration_type: String(d.declarationType ?? ""), declared: String(d.declarationDate ?? ""),
+        incident_end: d.incidentEndDate ? String(d.incidentEndDate) : null, area,
+      });
+    }
+    return { state, county, declarations: declarations.slice(0, 5) };
+  });
+}
+
+export type NaturalEvent = { title: string; category: string; date: string; lat: number; lng: number; distance_km: number; link: string };
+
+/** Open natural events (storms, floods, wildfires…) tracked by NASA EONET within radius_km in the last 30 days. */
+export function getNaturalEvents(input: LatLng & { radius_km?: number }): Promise<External<NaturalEvent[]>> {
+  const radius = Math.min(1000, Math.max(25, input.radius_km ?? 300));
+  return run(SOURCES.events, `eonet:${key(input)}:${radius}`, HOUR, async () => {
+    const dLat = radius / 111;
+    const dLng = radius / (111 * Math.max(0.2, Math.cos((input.lat * Math.PI) / 180)));
+    // bbox is the upper-left corner then the lower-right corner: min lon, max lat, max lon, min lat.
+    const bbox = [input.lng - dLng, input.lat + dLat, input.lng + dLng, input.lat - dLat].map(r4).join(",");
+    const body = (await getJson(`https://eonet.gsfc.nasa.gov/api/v3/events?${new URLSearchParams({ status: "open", days: "30", bbox })}`)) as {
+      events?: Record<string, unknown>[];
+    };
+    if (!Array.isArray(body?.events)) throw new NotChecked("unreadable response");
+    const events: NaturalEvent[] = [];
+    for (const e of body.events) {
+      const geometry = Array.isArray(e.geometry) ? (e.geometry as Record<string, unknown>[]) : [];
+      const latest = geometry.at(-1);
+      const coords = latest?.coordinates as unknown;
+      // Points are [lon, lat]; for polygons use the first vertex.
+      const point = Array.isArray(coords) && typeof coords[0] === "number" ? coords
+        : Array.isArray(coords) && Array.isArray(coords[0]) && Array.isArray((coords[0] as unknown[])[0]) ? (coords[0] as unknown[][])[0]
+        : null;
+      const lng = num(point?.[0]);
+      const lat = num(point?.[1]);
+      if (lat === null || lng === null) continue;
+      const categories = Array.isArray(e.categories) ? (e.categories as { title?: string }[]) : [];
+      events.push({
+        title: String(e.title ?? ""), category: categories.map((c) => c.title).filter(Boolean).join(", "),
+        date: String(latest?.date ?? ""), lat, lng, distance_km: Math.round(distanceM(input, { lat, lng }) / 1000),
+        link: String(e.link ?? ""),
+      });
+    }
+    return events.sort((a, b) => a.distance_km - b.distance_km).slice(0, 8);
+  });
+}
+
 // ---------------------------------------------------------------- route
 
 export type RouteMode = "driving" | "cycling" | "walking";
@@ -494,6 +581,8 @@ const LABELS: Record<string, string> = {
   [SOURCES.alerts]: "Weather alerts",
   [SOURCES.tides]: "Tides",
   [SOURCES.route]: "Route",
+  [SOURCES.declarations]: "Disaster declarations",
+  [SOURCES.events]: "Natural events",
 };
 
 /** One plain-English line for the activity log. */
@@ -525,6 +614,21 @@ export function describeExternal(r: External<unknown>): string {
     case SOURCES.weather:
       detail = (data as Weather).summary;
       break;
+    case SOURCES.declarations: {
+      const d = data as Declarations;
+      const where = d.county ? `${d.county} County, ${d.state}` : d.state;
+      detail = d.declarations.length
+        ? `${d.declarations.length} federal declaration${d.declarations.length > 1 ? "s" : ""} for ${where} in the last 12 months; latest: ${d.declarations[0].title} (${d.declarations[0].declared.slice(0, 10)})`
+        : `no federal disaster declarations for ${where} in the last 12 months`;
+      break;
+    }
+    case SOURCES.events: {
+      const list = data as NaturalEvent[];
+      detail = list.length
+        ? `${list.length} open event${list.length > 1 ? "s" : ""} nearby; closest: ${list[0].title} (${list[0].distance_km} km)`
+        : "no open natural events nearby";
+      break;
+    }
     case SOURCES.alerts: {
       const list = data as Alert[];
       detail = list.length ? `${list.length} active: ${list.map((a) => a.event).join(", ")}` : "no active alerts";

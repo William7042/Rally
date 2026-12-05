@@ -207,3 +207,49 @@ test("places: when every Overpass server sends an error page, Nominatim search i
     globalThis.fetch = realFetch;
   }
 });
+
+test("disasters: FEMA declarations for the county and NASA events nearby, parsed and described", async () => {
+  const { getDeclarations, getNaturalEvents, describeExternal } = await import("./external");
+  const { resetCache } = await import("./cache");
+  resetCache();
+  const realFetch = globalThis.fetch;
+  const urls: string[] = [];
+  globalThis.fetch = (async (url: string | URL) => {
+    const u = new URL(String(url));
+    urls.push(u.host + u.pathname);
+    if (u.pathname === "/reverse") return Response.json({ address: { county: "Kings County", "ISO3166-2-lvl4": "US-NY" } });
+    if (u.host === "www.fema.gov") {
+      assert.match(u.searchParams.get("$filter") ?? "", /^state eq 'NY' and declarationDate ge '/);
+      return Response.json({ DisasterDeclarationsSummaries: [
+        { disasterNumber: 9001, declarationTitle: "SEVERE STORMS AND FLOODING", incidentType: "Flood", declarationType: "DR", declarationDate: "2026-09-02T00:00:00.000Z", incidentEndDate: null, designatedArea: "Kings (County)" },
+        { disasterNumber: 9001, declarationTitle: "SEVERE STORMS AND FLOODING", incidentType: "Flood", declarationType: "DR", declarationDate: "2026-09-02T00:00:00.000Z", incidentEndDate: null, designatedArea: "Kings (County)" },
+        { disasterNumber: 9002, declarationTitle: "WINTER STORM", incidentType: "Snowstorm", declarationType: "EM", declarationDate: "2026-02-01T00:00:00.000Z", incidentEndDate: "2026-02-03T00:00:00.000Z", designatedArea: "Erie (County)" },
+      ] });
+    }
+    if (u.host === "eonet.gsfc.nasa.gov") {
+      const [minLon, maxLat, maxLon, minLat] = (u.searchParams.get("bbox") ?? "").split(",").map(Number);
+      assert.ok(minLon < maxLon && maxLat > minLat, "bbox is upper-left then lower-right");
+      return Response.json({ events: [
+        { title: "Tropical Storm Test", link: "https://eonet.gsfc.nasa.gov/api/v3/events/X", categories: [{ title: "Severe Storms" }],
+          geometry: [{ date: "2026-12-04T12:00:00Z", type: "Point", coordinates: [-73.5, 40.2] }] },
+      ] });
+    }
+    return new Response("nope", { status: 404 });
+  }) as typeof fetch;
+  try {
+    const fema = await getDeclarations({ lat: 40.6763, lng: -74.0106 });
+    assert.ok(fema.ok);
+    assert.deepEqual(fema.ok && fema.data.declarations.map((d) => d.disaster_number), [9001], "deduped, Erie County left out");
+    assert.match(describeExternal(fema), /1 federal declaration for Kings County, NY .*SEVERE STORMS AND FLOODING \(2026-09-02\)/);
+    const nasa = await getNaturalEvents({ lat: 40.6763, lng: -74.0106 });
+    assert.ok(nasa.ok && nasa.data[0].lat === 40.2 && nasa.data[0].lng === -73.5);
+    assert.match(describeExternal(nasa), /closest: Tropical Storm Test \(\d+ km\)/);
+
+    resetCache();
+    globalThis.fetch = (async () => Response.json({ address: { county: "Somewhere", "ISO3166-2-lvl4": "CA-ON" } })) as typeof fetch;
+    const abroad = await getDeclarations({ lat: 43.65, lng: -79.38 });
+    assert.ok(!abroad.ok && /only cover the US/.test(abroad.note));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

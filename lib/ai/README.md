@@ -24,6 +24,7 @@ With `NEXT_PUBLIC_MOCK=1` these routes still run the real agents, against the in
 - **`approve`:** applies the latest pending plan. It works like `approve_plan` in the database.
 - **`dropout`:** the first driver taps "Can't do it". Pass `user_id` to pick someone else.
 - **`warm`:** fetches the weather, alerts and places for a mission ahead of time.
+- **`alert`:** sends a clearly labeled SIMULATED flood warning to the replanner. Pass the Red Hook relief mission `9a000000-0000-4000-8000-000000000013`.
 - **`reset`:** puts all the mock data back to the start.
 
 Each action uses the bread mission unless you pass `mission_id`.
@@ -46,7 +47,7 @@ Before the demo, run `warm` once for each demo mission on working Wi-Fi. Committ
 
 - **`agent.ts`:** the Responses API loop. It uses strict function tools and structured output via `zodTextFormat`, allows at most 10 tool calls, gives each tool 8 s, and sends errors back to the model once. The model comes from `OPENAI_MODEL`. `OPENAI_REASONING_EFFORT` is optional, e.g. `low` for speed.
 - **`tools.ts`:** the tools the model can call: get_group_members, get_mission_state, geocode, find_places, get_weather, get_alerts, get_tides, get_route, find_candidates. `save_draft_plan` runs in code on the model's structured answer (`planner.ts`).
-- **`external.ts`, `cache.ts`:** Nominatim, Overpass, Open-Meteo, NWS, NOAA and OSRM. Responses are cached, rate limited and sent with a User-Agent. Any failure returns `not checked: …`, never a made-up value.
+- **`external.ts`, `cache.ts`:** Nominatim, Overpass, Open-Meteo, NWS, NOAA, OSRM, FEMA (OpenFEMA disaster declarations for the county, last 12 months) and NASA EONET (open natural events within 300 km). The planner checks FEMA and NASA automatically for relief missions, and for goals that mention floods, storms or fires. Responses are cached, rate limited and sent with a User-Agent. Any failure returns `not checked: …`, never a made-up value.
 - **`rules.ts`:** hard rules (availability windows, transport, lifting, certifications, radius from the mission point, mobility, minors: no driving and no solo tasks, an adult on the team, no double-booking) and the score: skills 40, distance 25 (from a shared location less than 2 min old), fair workload 20, interests and languages 15.
 - **`plan.ts`:** draft checks and repair. Failing assignees are dropped, empty spots are filled from the ranked shortlist, and a task with no qualified member stays open with a warning.
 - **`planner.ts`, `replan.ts`, `help.ts`, `check.ts`:** the four agents.

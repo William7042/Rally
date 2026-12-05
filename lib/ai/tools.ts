@@ -3,7 +3,7 @@
 import type { Lifting, Transport } from "../types";
 import { arr, asData, int, num, obj, oneOf, str, type AgentTool } from "./agent";
 import {
-  describeExternal, findPlaces, geocode, getAlerts, getRoute, getTides, getWeather, PLACE_KINDS,
+  describeExternal, findPlaces, geocode, getAlerts, getDeclarations, getNaturalEvents, getRoute, getTides, getWeather, PLACE_KINDS,
   type External, type PlaceKind, type RouteMode,
 } from "./external";
 import { freshLocations, hardFailures, rankCandidates, type Member, type RuleContext, type TaskShape } from "./rules";
@@ -105,6 +105,12 @@ export function missionTools(ctx: MissionContext): AgentTool[] {
       run: async (a) => external(await getTides({ lat: Number(a.lat), lng: Number(a.lng), date: String(a.date) })),
     },
     {
+      name: "get_disaster_context",
+      description: "Federal disaster declarations (FEMA, last 12 months) for the point's county, and open natural events (NASA EONET: storms, floods, wildfires…) within 300 km. US declarations only.",
+      parameters: obj(latLng),
+      run: async (a) => disasterContext({ lat: Number(a.lat), lng: Number(a.lng) }),
+    },
+    {
       name: "get_route",
       description: "Travel distance and time between two points (OSRM).",
       parameters: obj({ from: obj(latLng), to: obj(latLng), mode: oneOf(["driving", "cycling", "walking"]) }),
@@ -178,5 +184,17 @@ export function missionState(ctx: MissionContext) {
       })),
     })),
     reports: ctx.reports.map((r) => ({ type: r.type, text: asData("member report", r.text), lat: r.lat, lng: r.lng, at: r.created_at })),
+  };
+}
+
+/** FEMA declarations and NASA natural events for a point, as one tool result. */
+export async function disasterContext(point: { lat: number; lng: number }) {
+  const [declarations, events] = await Promise.all([getDeclarations(point), getNaturalEvents(point)]);
+  const view = <T,>(r: External<T>) => (r.ok
+    ? { source: r.source, fetched_at: r.fetched_at, data: r.data, ...(r.saved_copy ? { saved_copy: true } : {}) }
+    : { source: r.source, result: r.note });
+  return {
+    output: { declarations: view(declarations), natural_events: view(events) },
+    log: `${describeExternal(declarations)}. ${describeExternal(events)}`,
   };
 }
