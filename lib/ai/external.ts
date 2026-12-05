@@ -24,7 +24,7 @@ export const SOURCES = {
   alerts: "National Weather Service",
   tides: "NOAA CO-OPS",
   route: "OSRM",
-  declarations: "FEMA (OpenFEMA)",
+  declarations: "OpenFEMA",
   events: "NASA EONET",
 } as const;
 
@@ -210,7 +210,20 @@ async function nominatimPlaces(center: LatLng, kinds: PlaceKind[], radius: numbe
       places.push({ kind, name, lat, lng, osm_id: `${item.osm_type ?? "osm"}/${item.osm_id ?? ""}`, distance_m, via: "Nominatim search" });
     }
   }
-  return answered ? places.sort((a, b) => a.distance_m - b.distance_m).slice(0, 15) : null;
+  return answered ? mixKinds(places) : null;
+}
+
+/** Nearest first, at most 4 of each kind, so common things (fountains, bins) can't crowd out shelters. */
+function mixKinds(places: Place[]): Place[] {
+  const perKind = new Map<string, number>();
+  return places
+    .sort((a, b) => a.distance_m - b.distance_m)
+    .filter((p) => {
+      const n = perKind.get(p.kind) ?? 0;
+      perKind.set(p.kind, n + 1);
+      return n < 4;
+    })
+    .slice(0, 15);
 }
 
 export const OVERPASS_SERVERS = [
@@ -274,7 +287,7 @@ export function findPlaces(input: LatLng & { radius_m: number; kinds: PlaceKind[
         distance_m: Math.round(distanceM(input, { lat, lng })),
       });
     }
-    return places.sort((a, b) => a.distance_m - b.distance_m).slice(0, 15);
+    return mixKinds(places);
   }, true);
 }
 
