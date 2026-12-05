@@ -36,3 +36,15 @@ P1 integration request: provide distinct Supabase auth storage keys for organize
 
 The packaged proof photo is AI-generated using the built-in image tool. Prompt: “Generate a single realistic volunteer proof photograph, horizontal. A tidy shallow cardboard crate of six individually bagged loaves of bread on a wooden bakery counter. No people, logos, text or addresses. Soft afternoon window light. Ordinary documentary phone photo.”
 
+
+## UI review
+
+Open / for the volunteer entry screen. A QR invite from the organizer should encode the hosted site origin followed by /join?code=GROUPCODE. For the local mock demo, use MAPLE1. A phone needs a reachable HTTPS deployment to use a real invite. The join screen uses existing accounts.
+
+In /demo, approve the plan, then select Mission map in either member frame. Turn on simulated sharing to show that volunteer in the center map. Click Ping Maya in the rehearsal controls and Acknowledge ping in Maya’s frame. This scripted check-in works independently of location sharing. Live push notifications require a team messaging backend.
+
+Outside mock mode, a signed-in volunteer with an active mission can explicitly enable browser location in Mission map. The client uses P1’s mission location API at most every 15 seconds and offers Stop sharing. Verify this with the team’s configured Supabase project on HTTPS before presenting it as live. The laptop rehearsal uses only simulated positions.
+
+## Focused demo layout
+
+Open /demo. Mission shows the organizer and its next action. Select Maya or Sam in the top navigation for a single volunteer, or All views for the three-panel rehearsal. Controls contains movement, cancellation, reset and the team workspace. Open Mission map inside a member view to enable sharing. Check in with a volunteer on the organizer map contains the two pings. Task details contains steps, supplies, teammates and the assignment reason.

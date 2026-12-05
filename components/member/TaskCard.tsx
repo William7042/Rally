@@ -36,29 +36,29 @@ export function TaskCard({
   const [file, setFile] = useState<File>();
   const [note, setNote] = useState("");
   return (
-    <article className="taskcard">
-      <StatusBadge status={job.status} />
+    <article className="taskcard" data-job={job.id} data-status={job.status}>
+      <div role="status">
+        <StatusBadge status={job.status} />
+      </div>
       <h2>{job.title}</h2>
-      <dl>
-        <dt>When</dt>
-        <dd>{job.time}</dd>
-        <dt>Where</dt>
-        <dd>{job.place}</dd>
-      </dl>
-      <ol>
-        {job.steps.slice(0, 5).map((step, i) => (
-          <li key={i}>{step}</li>
-        ))}
-      </ol>
-      <dl>
-        <dt>Bring</dt>
-        <dd>{job.bring}</dd>
-        <dt>With</dt>
-        <dd>{job.team}</dd>
-      </dl>
-      <p className="reason">
-        <strong>Why you</strong> {job.reason}
-      </p>
+      <p className="taskMeta">{job.time}<br/>{job.place}</p>
+      <details className="taskdetails">
+        <summary>Task details</summary>
+        <ol>
+          {job.steps.slice(0, 5).map((step, i) => (
+            <li key={i}>{step}</li>
+          ))}
+        </ol>
+        <dl>
+          <dt>Bring</dt>
+          <dd>{job.bring}</dd>
+          <dt>With</dt>
+          <dd>{job.team}</dd>
+        </dl>
+        <p className="reason">
+          <strong>Why you</strong> {job.reason}
+        </p>
+      </details>
       {job.status === "assigned" && (
         <Button disabled={busy} onClick={() => act(job.id, "accept")}>
           Accept task
@@ -85,26 +85,10 @@ export function TaskCard({
             if (file) act(job.id, "submit", file, note);
           }}
         >
-          <label>
-            Proof photo
-            <input
-              required
-              type="file"
-              accept="image/*"
-              onChange={(e) => setFile(e.target.files?.[0])}
-            />
+          <label className="photoPick"><span>{file?"Change photo":"Add proof photo"}</span>
+            <input required aria-label="Proof photo" type="file" accept="image/*" onChange={e=>setFile(e.target.files?.[0])}/>
           </label>
-          <label>
-            Handoff note
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="What did you finish?"
-            />
-          </label>
-          <Button type="submit" disabled={busy || !file}>
-            Submit proof
-          </Button>
+          {file && <><p className="fileName" role="status">{file.name}</p><details><summary>Add a note</summary><label><span className="sr-only">Handoff note</span><input value={note} onChange={e=>setNote(e.target.value)} placeholder="Optional note"/></label></details><Button type="submit" disabled={busy}>Submit proof</Button></>}
         </form>
       )}
       {job.status === "submitted" && (

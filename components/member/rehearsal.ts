@@ -19,6 +19,8 @@ export type Job = {
   reason: string;
   status: TaskStatus;
   owner: string;
+  lat?: number;
+  lng?: number;
   proof?: string;
   note?: string;
 };
@@ -26,19 +28,21 @@ export type Show = {
   goal: string;
   stage: "ready" | "draft" | "active";
   jobs: Job[];
+  ping?: Partial<Record<Person, "waiting" | "received">>;
   repair: boolean;
   moving: boolean;
   tick: number;
   sharing: Record<Person, boolean>;
   log: string[];
 };
-export const bread = "Move surplus bread to the shelter by 6";
-const key = "rally.rehearsal.v1";
+export const cleanupGoal = "Clean the beach before noon";
+const key = "rally.beach.rehearsal.v1";
 export function initial(): Show {
   return {
-    goal: bread,
+    goal: cleanupGoal,
     stage: "ready",
     jobs: [],
+    ping: {},
     repair: false,
     moving: false,
     tick: 0,
@@ -49,45 +53,45 @@ export function initial(): Show {
 export function jobs(): Job[] {
   return [
     {
-      id: "pack",
-      title: "Pack the bread crates",
-      time: "4:30 PM · 20 min",
-      place: "Maple Bakery",
+      id: "shore",
+      title: "Clear the north shore",
+      time: "9:30 AM · 20 min",
+      place: "North Beach",
       steps: [
-        "Check the pickup labels with the bakery lead.",
-        "Pack the wrapped loaves into clean crates.",
+        "Collect ordinary litter above the tide line with your buddy.",
+        "Leave sharps and unknown items in place. Report them to the lead.",
       ],
-      bring: "Clean crates and labels",
-      team: "Bakery lead",
-      reason: "Your packing experience fits the bakery handoff.",
+      bring: "Gloves, grabber and bags",
+      team: "Shore crew",
+      reason: "You know the shoreline and can join the morning crew.",
       owner: "maya",
     },
     {
       id: "drive",
-      title: "Deliver the bread crates",
-      time: "5:00 PM · 30 min",
-      place: "Harbor Pantry",
+      title: "Collect the filled bags",
+      time: "10:00 AM · 30 min",
+      place: "Dune Lot",
       steps: [
-        "Collect sealed crates at Maple Bakery.",
-        "Hand them to the pantry coordinator before 6 PM.",
+        "Meet the shore crew at the north entrance.",
+        "Drive the tied bags to the marked collection point.",
       ],
-      bring: "Car and delivery slip",
-      team: "Pantry coordinator",
+      bring: "Vehicle and gloves",
+      team: "Cleanup lead",
       reason: "You have a car and can make the pickup window.",
       owner: "sam",
     },
     {
-      id: "labels",
-      title: "Prepare pickup labels",
-      time: "5:35 PM · 10 min",
-      place: "Harbor Pantry",
+      id: "count",
+      title: "Log the bag count",
+      time: "10:35 AM · 10 min",
+      place: "Dune Lot",
       steps: [
-        "Count the delivered crates.",
-        "Write a pickup label for each crate.",
+        "Count the tied bags at the collection point.",
+        "Record the total with the cleanup lead.",
       ],
-      bring: "Marker and labels",
-      team: "Pantry coordinator",
-      reason: "An open task after the delivery window.",
+      bring: "Tally sheet",
+      team: "Cleanup lead",
+      reason: "You’re available for the final count.",
       owner: "",
     },
   ].map((j) => ({ ...j, status: j.owner ? "assigned" : "open" }));

@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { MapViewer } from "./MapViewer";
+import { LocationControl } from "./LocationControl";
 import * as data from "@/lib/data";
 import { Avatar, Button } from "@/components/ui";
 import {
@@ -20,6 +22,8 @@ type View = {
   mission: string;
   tasks: Job[];
   sharing: boolean;
+  ping?: "waiting" | "received";
+  missionId?: string;
   demo: boolean;
 };
 export default function MemberView({ actor }: { actor?: string }) {
@@ -33,6 +37,7 @@ export default function MemberView({ actor }: { actor?: string }) {
   const [tips, suggest] = useState<
     { id: string; title: string; why: string }[]
   >([]);
+  const [panel, setPanel] = useState<"plan" | "map">("plan");
   const [revision, reload] = useState(0);
   useEffect(() => {
     let active = true,
@@ -47,8 +52,9 @@ export default function MemberView({ actor }: { actor?: string }) {
           say("");
         }
         setView({
+          ping: s.ping?.[person],
           name: names[person],
-          group: "Maple Food Share",
+          group: "Coast Crew",
           mission: s.stage === "active" ? s.goal : "",
           tasks:
             s.stage === "active"
@@ -69,7 +75,14 @@ export default function MemberView({ actor }: { actor?: string }) {
         sharing: false,
         demo: false,
       };
-      for (const g of groups) {
+      const preferred = new URLSearchParams(window.location.search).get(
+        "group",
+      );
+      for (const g of groups
+        .slice()
+        .sort(
+          (a, b) => Number(b.id === preferred) - Number(a.id === preferred),
+        )) {
         const missions = await data.getMissions(g.id);
         for (const m of missions.filter((m) => m.status === "active")) {
           const [mine, details, members] = await Promise.all([
@@ -88,6 +101,8 @@ export default function MemberView({ actor }: { actor?: string }) {
               .map((a) => name(a.user_id))
               .filter(Boolean);
             return {
+              lat: t.lat,
+              lng: t.lng,
               id: t.id,
               title: t.title,
               time:
@@ -114,6 +129,7 @@ export default function MemberView({ actor }: { actor?: string }) {
             ...base,
             name: name(session.user.id) || base.name,
             group: g.name,
+            missionId: m.id,
             mission: m.goal,
             tasks,
           });
@@ -203,14 +219,14 @@ export default function MemberView({ actor }: { actor?: string }) {
         const s = read();
         const matches =
           s.stage === "active"
-            ? s.jobs.filter((j) => j.status === "open" && j.id === "labels")
+            ? s.jobs.filter((j) => j.status === "open" && j.id === "count")
             : [];
         suggest(
           matches.map((j) => ({ id: j.id, title: j.title, why: j.reason })),
         );
         say(
           matches.length
-            ? "You can help after the handoff."
+            ? "The final count is open."
             : "No matching openings yet.",
         );
         return;
@@ -223,33 +239,29 @@ export default function MemberView({ actor }: { actor?: string }) {
         (await data.getMissions(group.id)).map((m) => data.getMission(m.id)),
       );
       suggest(
-        result.suggestions
-          .slice(0, 3)
-          .map((t) => ({
-            id: t.task_id,
-            title:
-              details.flatMap((d) => d.tasks).find((j) => j.id === t.task_id)
-                ?.title || "Open task",
-            why: t.why,
-          })),
+        result.suggestions.slice(0, 3).map((t) => ({
+          id: t.task_id,
+          title:
+            details.flatMap((d) => d.tasks).find((j) => j.id === t.task_id)
+              ?.title || "Open task",
+          why: t.why,
+        })),
       );
       say(result.reply);
     });
   }
   return (
-    <main className="phone">
+    <main className="phone" data-person={person}>
       <header>
-        <span className="brand">
-          Rally<span>↗</span>
-        </span>
+        <div>
+          <p className="kicker">
+            {view?.demo ? "Simulated · " : ""}
+            {view?.group || "Volunteer"}
+          </p>
+          <h1>{view?.name || "My plan"}</h1>
+        </div>
         <Avatar name={view?.name || "Member"} />
       </header>
-      <p className="kicker">
-        {view?.demo ? "Simulated · " : ""}
-        {view?.group || "Member workspace"}
-      </p>
-      <h1>My plan</h1>
-      <p className="sub">{view?.name || "Loading your assignments…"}</p>
       {error && (
         <p role="alert">
           {error}{" "}
@@ -266,7 +278,100 @@ export default function MemberView({ actor }: { actor?: string }) {
       )}
       {view && (
         <>
-          {person && (
+          <nav className="panelnav" aria-label="Member workspace">
+            <button
+              aria-pressed={panel === "plan"}
+              onClick={() => setPanel("plan")}
+            >
+              My plan
+            </button>
+            <button
+              aria-pressed={panel === "map"}
+              onClick={() => setPanel("map")}
+            >
+              Mission map
+            </button>
+          </nav>
+          {person && view.ping === "waiting" && (
+            <section className="checkin">
+              <p role="status">
+                <strong>Organizer check-in</strong>
+                <br />
+                Are you available?
+              </p>
+              <button
+                className="quiet"
+                disabled={busy}
+                onClick={() =>
+                  void run(() =>
+                    edit((s) => {
+                      if (s.ping?.[person] === "waiting") {
+                        s.ping[person] = "received";
+                        s.log.unshift(
+                          names[person] + " acknowledged the check-in.",
+                        );
+                      }
+                    }),
+                  )
+                }
+              >
+                Acknowledge ping
+              </button>
+            </section>
+          )}
+          {panel === "map" && (
+            <section className="fieldmap">
+              <p className="kicker">
+                {person ? "Simulated mission sites" : "Assigned mission sites"}
+              </p>
+              {person && (
+                <MapViewer><div
+                  className="miniAtlas"
+                  role="img"
+                  aria-label="Schematic of North Beach and Dune Lot"
+                >
+                  <span>North Beach</span>
+                  <span>Dune Lot</span>
+                </div></MapViewer>
+              )}
+              {view.tasks.length === 0 ? (
+                <p>Your assigned sites will appear here.</p>
+              ) : (
+                view.tasks.map((j) => (
+                  <div className="siteitem" key={j.id}>
+                    <b>{j.place}</b>
+                    <p>
+                      {j.title} · {j.time}
+                    </p>
+                    {typeof j.lat === "number" && typeof j.lng === "number" && (
+                      <a
+                        href={`https://www.openstreetmap.org/?mlat=${j.lat}&mlon=${j.lng}#map=17/${j.lat}/${j.lng}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open map ↗
+                      </a>
+                    )}
+                  </div>
+                ))
+              )}
+              {person && (
+                <p className="hint">
+                  Sharing lets the organizer see your simulated spot for this
+                  mission.
+                </p>
+              )}
+              {!person &&
+                view.missionId &&
+                process.env.NEXT_PUBLIC_MOCK !== "1" && (
+                  <LocationControl
+                    key={view.missionId}
+                    mission={view.missionId}
+                  />
+                )}
+            </section>
+          )}
+          {person && (panel === "map" || view.sharing) && (
             <button
               className="sharing"
               role="switch"
@@ -283,63 +388,69 @@ export default function MemberView({ actor }: { actor?: string }) {
               {view.sharing ? "● Sharing · Stop" : "○ Share simulated location"}
             </button>
           )}
-          {view.tasks.length === 0 && (
-            <section className="empty">
-              <strong>
-                {view.mission ? "You’re free to help" : "Waiting for a mission"}
-              </strong>
-              <p>
-                {view.mission
-                  ? "Check for an open task below."
-                  : "Your assignment will appear when the organizer publishes the plan."}
-              </p>
-            </section>
-          )}
-          {view.tasks
-            .slice()
-            .sort(
-              (a, b) =>
-                Number(["verified", "submitted"].includes(a.status)) -
-                Number(["verified", "submitted"].includes(b.status)),
-            )
-            .map((j) => (
-              <TaskCard key={j.id} job={j} busy={busy} act={act} />
-            ))}
-          <details className="help">
-            <summary>Who should I help?</summary>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                help();
-              }}
-            >
-              <label>
-                Ask about open work
-                <input
-                  value={question}
-                  onChange={(e) => ask(e.target.value)}
-                  required
-                />
-              </label>
-              <Button disabled={busy} type="submit">
-                Find tasks
-              </Button>
-            </form>
-            <p role="status">{reply}</p>
-            {tips.map((t) => (
-              <div key={t.id}>
-                <strong>{t.title}</strong>
-                <p>{t.why}</p>
-                <button
-                  className="quiet"
-                  disabled={busy}
-                  onClick={() => act(t.id, "join")}
+          {panel === "plan" && (
+            <>
+              {view.tasks.length === 0 && (
+                <section className="empty">
+                  <strong>
+                    {view.mission
+                      ? "You’re free to help"
+                      : "Waiting for a mission"}
+                  </strong>
+                  <p>
+                    {view.mission
+                      ? "Check for an open task below."
+                      : "Your task appears here after approval."}
+                  </p>
+                </section>
+              )}
+              {view.tasks
+                .slice()
+                .sort(
+                  (a, b) =>
+                    Number(["verified", "submitted"].includes(a.status)) -
+                    Number(["verified", "submitted"].includes(b.status)),
+                )
+                .map((j) => (
+                  <TaskCard key={j.id} job={j} busy={busy} act={act} />
+                ))}
+              <details className="help">
+                <summary>Who should I help?</summary>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    help();
+                  }}
                 >
-                  Join task
-                </button>
-              </div>
-            ))}
-          </details>
+                  <label>
+                    Ask about open work
+                    <input
+                      value={question}
+                      onChange={(e) => ask(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <Button disabled={busy} type="submit">
+                    Find tasks
+                  </Button>
+                </form>
+                <p role="status">{reply}</p>
+                {tips.map((t) => (
+                  <div key={t.id}>
+                    <strong>{t.title}</strong>
+                    <p>{t.why}</p>
+                    <button
+                      className="quiet"
+                      disabled={busy}
+                      onClick={() => act(t.id, "join")}
+                    >
+                      Join task
+                    </button>
+                  </div>
+                ))}
+              </details>
+            </>
+          )}
         </>
       )}
     </main>

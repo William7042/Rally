@@ -1,8 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { MapViewer } from "./MapViewer";
+import Image from "next/image";
+import poster from "./beach-cleanup.webp";
 import { Button, StatusBadge } from "@/components/ui";
 import {
-  bread,
+  cleanupGoal,
   decline,
   edit,
   initial,
@@ -42,8 +45,8 @@ function MapBoard({ s }: { s: Show }) {
               width="59"
               height="34"
               rx="4"
-              fill="#253d39"
-              stroke="#39514a"
+              fill="#323853"
+              stroke="#515775"
             />
           </pattern>
         </defs>
@@ -51,12 +54,12 @@ function MapBoard({ s }: { s: Show }) {
         <path
           d="M0 15 Q130 28 151 110 T273 300"
           fill="none"
-          stroke="#163d4a"
+          stroke="#5275ad"
           strokeWidth="42"
         />
         <path
           d="M0 230 L600 55 M50 0 L440 300"
-          stroke="#647166"
+          stroke="#7c7793"
           fill="none"
           strokeWidth="6"
         />
@@ -64,13 +67,17 @@ function MapBoard({ s }: { s: Show }) {
           <path
             d="M162 192 L302 149 L345 177 L426 111"
             fill="none"
-            stroke="#def486"
+            stroke="#ffd16a"
             strokeWidth="3"
-            strokeDasharray="6 5"
+            className="routeTrace"
+            pathLength="1"
+            strokeDasharray="1"
           />
         )}
       </svg>
-      <span className="maplegend">SCHEMATIC · MAPLE DISTRICT</span>
+      <span className="mapplace bakery">North Beach</span>
+      <span className="mapplace pantry">Dune Lot</span>
+      <span className="maplegend">SIMULATED LOCATIONS</span>
       {s.jobs.map((j, i) => (
         <span
           key={j.id}
@@ -83,13 +90,22 @@ function MapBoard({ s }: { s: Show }) {
       ))}
       {(["maya", "sam"] as Person[])
         .filter((p) => s.sharing[p])
-        .map((p, i) => (
+        .map((p) => (
           <span
             className="mover"
+            data-person={p}
             key={p}
             style={{
-              left: 32 + i * 13 + 14 * Math.sin(s.tick * 0.6 + i) + "%",
-              top: 64 - i * 13 - 8 * Math.sin(s.tick * 0.6 + i) + "%",
+              left:
+                32 +
+                (p === "maya" ? 0 : 13) +
+                14 * Math.sin(s.tick * 0.6 + (p === "maya" ? 0 : 1)) +
+                "%",
+              top:
+                64 -
+                (p === "maya" ? 0 : 13) -
+                8 * Math.sin(s.tick * 0.6 + (p === "maya" ? 0 : 1)) +
+                "%",
             }}
           >
             {names[p].split(" ")[0]}
@@ -99,8 +115,11 @@ function MapBoard({ s }: { s: Show }) {
   );
 }
 export default function DemoDesk() {
+  const [focus, setFocus] = useState<"organizer" | "maya" | "sam" | "all">(
+    "organizer",
+  );
   const [s, set] = useState(initial),
-    [goal, setGoal] = useState(bread),
+    [goal, setGoal] = useState(cleanupGoal),
     [error, fail] = useState(""),
     [real, setReal] = useState(false),
     [safe, check] = useState(false);
@@ -126,59 +145,77 @@ export default function DemoDesk() {
     void edit(fn).catch((e) => fail(e.message));
   }
   function reset() {
+    setFocus("organizer");
     check(false);
-    setGoal(bread);
+    setGoal(cleanupGoal);
     change((d) => Object.assign(d, initial()));
   }
+  const team=useRef<HTMLDialogElement>(null);
   const driver = s.jobs.find((j) => j.id === "drive");
   return (
-    <main className="desk">
+    <main className="desk simpledesk" data-focus={focus} data-stage={s.stage}>
       <header className="mast">
         <span className="brand">
           Rally<span>↗</span>
         </span>
-        <span>Volunteer operations</span>
-        <b>Demo studio</b>
+        <nav aria-label="Demo view">
+          <button aria-pressed={focus==="organizer"} onClick={()=>setFocus("organizer")}>Mission</button>
+          <button aria-haspopup="dialog" aria-pressed={focus==="maya"||focus==="sam"} onClick={()=>team.current?.showModal()}>Crew</button>
+          <button aria-pressed={focus==="all"} onClick={()=>setFocus("all")}>All views</button>
+        </nav>
+        <dialog ref={team} className="crewDialog" aria-label="Cleanup crew">
+          <header><h2>Cleanup crew</h2><button onClick={()=>team.current?.close()} aria-label="Close crew">×</button></header>
+          {(["maya","sam","noor"] as const).map(p=>{
+            const task=s.stage==="active"?s.jobs.find(j=>j.owner===p):undefined;
+            const label=<><span className="crewInitial" data-person={p}>{names[p][0]}</span><span><b>{names[p]}</b><small>{task?.title || (p==="noor"?"Backup driver":"Volunteer")}</small></span></>;
+            return p==="noor"?<div className="crewRow" key={p}>{label}</div>:<button className="crewRow" key={p} onClick={()=>{setFocus(p);team.current?.close()}}>{label}<span aria-hidden="true">→</span></button>
+          })}
+        </dialog>
+        <details className="demomenu">
+          <summary>Controls</summary>
+          <div className="controls">
+            <button
+              disabled={s.stage !== "active"}
+              onClick={() =>
+                change((d) => {
+                  d.moving = !d.moving;
+                  if (d.moving) d.tick++;
+                })
+              }
+            >
+              {s.moving ? "Pause movement" : "Start simulated movement"}
+            </button>
+            <button
+              disabled={
+                s.stage !== "active" ||
+                driver?.owner !== "sam" ||
+                !["assigned", "accepted"].includes(driver.status)
+              }
+              onClick={() =>
+                change((d) => {
+                  const j = d.jobs.find((j) => j.id === "drive");
+                  if (
+                    j?.owner === "sam" &&
+                    ["assigned", "accepted"].includes(j.status)
+                  )
+                    decline(d, j);
+                })
+              }
+            >
+              Driver cancels
+            </button>
+            <button
+              onClick={() => {
+                setFocus("organizer");
+                setReal(!real);
+              }}
+            >
+              {real ? "Show rehearsal" : "Open team workspace"}
+            </button>
+            <button onClick={reset}>Reset demo</button>
+          </div>
+        </details>
       </header>
-      <div className="deskhead">
-        <div>
-          <p className="kicker">Maple Food Share</p>
-          <h1>Mission control</h1>
-        </div>
-        <div className="controls">
-          <button
-            disabled={s.stage !== "active"}
-            onClick={() =>
-              change((d) => {
-                d.moving = !d.moving;
-                if (d.moving) d.tick++;
-              })
-            }
-          >
-            {s.moving ? "Pause movement" : "Start simulated movement"}
-          </button>
-          <button
-            disabled={
-              s.stage !== "active" ||
-              driver?.owner !== "sam" ||
-              !["assigned", "accepted"].includes(driver.status)
-            }
-            onClick={() =>
-              change((d) => {
-                const j = d.jobs.find((j) => j.id === "drive");
-                if (
-                  j?.owner === "sam" &&
-                  ["assigned", "accepted"].includes(j.status)
-                )
-                  decline(d, j);
-              })
-            }
-          >
-            Driver cancels
-          </button>
-          <button onClick={reset}>Reset demo</button>
-        </div>
-      </div>
       {error && <p role="alert">{error}</p>}
       <div className="stagegrid">
         <aside>
@@ -186,19 +223,60 @@ export default function DemoDesk() {
           <iframe title="Maya’s member view" src="/member?as=maya" />
         </aside>
         <section className="command">
-          <div className="commandhead">
-            <h2>Organizer</h2>
-            <button className="quiet" onClick={() => setReal(!real)}>
-              {real ? "Show rehearsal" : "Open team workspace"}
-            </button>
-          </div>
           {real ? (
             <iframe title="Team organizer workspace" src="/organizer" />
           ) : (
             <>
-              <MapBoard s={s} />
+              {s.stage === "ready" ? (
+                <div className="missionposter">
+                  <div className="posterTitle">
+                    <span className="kicker">Saved mission demo</span>
+                    <h1>
+                      Beach
+                      <br />
+                      Cleanup<span aria-hidden="true">.</span>
+                    </h1>
+                    <p className="posterRoute">
+                      <i aria-hidden="true" />
+                      North Beach <span aria-hidden="true">→</span> Dune Lot
+                    </p>
+                  </div>
+                  <Image
+                    src={poster}
+                    alt="Volunteers removing debris at Cape Hatteras National Seashore"
+                    preload
+                    sizes="(max-width: 600px) 100vw, 530px"
+                  />
+                </div>
+              ) : (
+                <MapViewer><MapBoard s={s}/></MapViewer>
+              )}
+              {s.stage === "active" && (
+                <details className="pingdrawer">
+                  <summary>Check in with a volunteer</summary>
+                  <div className="pingbar">
+                    {(["maya", "sam"] as const).map((p) => (
+                      <button
+                        key={p}
+                        disabled={s.ping?.[p] === "waiting"}
+                        onClick={() =>
+                          change((d) => {
+                            d.ping = { ...d.ping, [p]: "waiting" };
+                          })
+                        }
+                      >
+                        {s.ping?.[p] === "waiting"
+                          ? "Waiting · "
+                          : s.ping?.[p] === "received"
+                            ? "✓ Ping again · "
+                            : "Ping "}
+                        {names[p].split(" ")[0]}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              )}
               <div className="operations">
-                <p className="kicker">Simulated locations · Saved scenario</p>
                 {s.stage === "ready" ? (
                   <form
                     onSubmit={(e) => {
@@ -208,7 +286,7 @@ export default function DemoDesk() {
                         d.goal = goal.trim();
                         d.jobs = jobs();
                         d.stage = "draft";
-                        d.log = ["Saved bread handoff plan loaded."];
+                        d.log = ["Beach cleanup plan ready."];
                       });
                     }}
                   >
@@ -220,12 +298,8 @@ export default function DemoDesk() {
                         onChange={(e) => setGoal(e.target.value)}
                       />
                     </label>
-                    <p className="hint">
-                      Rehearse the bakery-to-pantry handoff with this saved
-                      plan.
-                    </p>
                     <Button type="submit" disabled={!goal.trim()}>
-                      Preview saved plan
+                      Preview saved plan <span aria-hidden="true">↗</span>
                     </Button>
                   </form>
                 ) : (
@@ -239,8 +313,7 @@ export default function DemoDesk() {
                             checked={safe}
                             onChange={(e) => check(e.target.checked)}
                           />{" "}
-                          Confirm food-safety check · pickup 4:30 PM · use by 6
-                          PM
+                          Crew briefed to report sharps and unknown items.
                         </label>
                         <Button
                           disabled={!safe}
@@ -260,7 +333,7 @@ export default function DemoDesk() {
                         <strong>Driver replacement</strong>
                         <p>
                           Sam Rivera → Noor Ali · Noor has a car and is
-                          available at 5 PM.
+                          available at 10 AM.
                         </p>
                         <Button
                           onClick={() =>
@@ -271,7 +344,7 @@ export default function DemoDesk() {
                               j.owner = "noor";
                               j.status = "assigned";
                               j.reason =
-                                "Available driver for the 5 PM handoff.";
+                                "Available driver for the 10 AM handoff.";
                               d.repair = false;
                               d.log.unshift(
                                 "Organizer approved Noor for delivery.",
