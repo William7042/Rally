@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { MapViewer } from "./MapViewer";
+import { RehearsalMap } from "./RehearsalMap";
 import { LocationControl } from "./LocationControl";
 import * as data from "@/lib/data";
+import { RallyMap, type MapFocus } from "@/components/map/RallyMap";
 import { Avatar, Button } from "@/components/ui";
 import {
   decline,
@@ -38,6 +40,12 @@ export default function MemberView({ actor }: { actor?: string }) {
     { id: string; title: string; why: string }[]
   >([]);
   const [panel, setPanel] = useState<"plan" | "map">("plan");
+  const [mapFocus, setMapFocus] = useState<MapFocus>(null);
+  const mapTasks = (view?.tasks ?? []).flatMap((job) =>
+    typeof job.lat === "number" && typeof job.lng === "number"
+      ? [{ ...job, lat: job.lat, lng: job.lng }]
+      : [],
+  );
   const [revision, reload] = useState(0);
   useEffect(() => {
     let active = true,
@@ -325,14 +333,14 @@ export default function MemberView({ actor }: { actor?: string }) {
                 {person ? "Simulated mission sites" : "Assigned mission sites"}
               </p>
               {person && (
-                <MapViewer><div
-                  className="miniAtlas"
-                  role="img"
-                  aria-label="Schematic of North Beach and Dune Lot"
-                >
-                  <span>North Beach</span>
-                  <span>Dune Lot</span>
-                </div></MapViewer>
+                <MapViewer><RehearsalMap tasks={view.tasks} /></MapViewer>
+              )}
+              {!person && mapTasks.length > 0 && (
+                <MapViewer>
+                  <div style={{ height: 300, overflow: "hidden", borderRadius: 12 }}>
+                    <RallyMap center={mapTasks[0]} tasks={mapTasks} people={[]} focus={mapFocus} />
+                  </div>
+                </MapViewer>
               )}
               {view.tasks.length === 0 ? (
                 <p>Your assigned sites will appear here.</p>
@@ -343,14 +351,15 @@ export default function MemberView({ actor }: { actor?: string }) {
                     <p>
                       {j.title} · {j.time}
                     </p>
-                    {typeof j.lat === "number" && typeof j.lng === "number" && (
-                      <a
-                        href={`https://www.openstreetmap.org/?mlat=${j.lat}&mlon=${j.lng}#map=17/${j.lat}/${j.lng}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Open map ↗
-                      </a>
+                    {!person && typeof j.lat === "number" && typeof j.lng === "number" && (
+                      <Button type="button" onClick={() => {
+                        const { lat, lng } = j;
+                        if (typeof lat === "number" && typeof lng === "number") {
+                          setMapFocus((previous) => ({ lat, lng, token: (previous?.token ?? 0) + 1 }));
+                        }
+                      }}>
+                        Show on map
+                      </Button>
                     )}
                   </div>
                 ))

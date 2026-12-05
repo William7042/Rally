@@ -42,11 +42,7 @@ const MAP_CSS = `
   font-family: inherit;
 }
 .rally-map .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg);
-}
-.rally-map .leaflet-container .leaflet-tile-pane img.leaflet-tile {
-  filter: none;
-  mix-blend-mode: normal;
+  filter: grayscale(75%) saturate(75%);
 }
 .rally-map .leaflet-container img {
   max-width: none;
@@ -93,6 +89,12 @@ const MAP_CSS = `
 }
 .rally-map .rally-pin-label {
   top: 32px;
+  opacity: 0;
+  pointer-events: none;
+}
+.rally-map .rally-divicon:hover .rally-pin-label,
+.rally-map .rally-divicon:focus-visible .rally-pin-label {
+  opacity: 1;
 }
 .rally-map .rally-person {
   width: 40px;
@@ -415,7 +417,7 @@ export default function RallyMapCanvas({
       >
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
         <MapView focus={focus} points={points} />
         <PickHandler onPick={onPick} />

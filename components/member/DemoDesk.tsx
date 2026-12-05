@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { MapViewer } from "./MapViewer";
+import { RehearsalMap } from "./RehearsalMap";
 import Image from "next/image";
 import poster from "./beach-cleanup.webp";
 import { Button, StatusBadge } from "@/components/ui";
@@ -17,103 +18,6 @@ import {
   type Show,
 } from "./rehearsal";
 
-function MapBoard({ s }: { s: Show }) {
-  const coords = [
-    [27, 64],
-    [71, 37],
-    [76, 54],
-  ];
-  return (
-    <div className="mapboard" aria-label="Simulated neighborhood map">
-      <svg
-        className="streets"
-        viewBox="0 0 600 300"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <defs>
-          <pattern
-            id="blocks"
-            width="66"
-            height="41"
-            patternTransform="rotate(-17)"
-            patternUnits="userSpaceOnUse"
-          >
-            <rect
-              x="3"
-              y="3"
-              width="59"
-              height="34"
-              rx="4"
-              fill="#323853"
-              stroke="#515775"
-            />
-          </pattern>
-        </defs>
-        <rect width="600" height="300" fill="url(#blocks)" />
-        <path
-          d="M0 15 Q130 28 151 110 T273 300"
-          fill="none"
-          stroke="#5275ad"
-          strokeWidth="42"
-        />
-        <path
-          d="M0 230 L600 55 M50 0 L440 300"
-          stroke="#7c7793"
-          fill="none"
-          strokeWidth="6"
-        />
-        {s.stage !== "ready" && (
-          <path
-            d="M162 192 L302 149 L345 177 L426 111"
-            fill="none"
-            stroke="#ffd16a"
-            strokeWidth="3"
-            className="routeTrace"
-            pathLength="1"
-            strokeDasharray="1"
-          />
-        )}
-      </svg>
-      <span className="mapplace bakery">North Beach</span>
-      <span className="mapplace pantry">Dune Lot</span>
-      <span className="maplegend">SIMULATED LOCATIONS</span>
-      {s.jobs.map((j, i) => (
-        <span
-          key={j.id}
-          className={"pin pin-" + j.status}
-          style={{ left: coords[i][0] + "%", top: coords[i][1] + "%" }}
-          title={j.title + " · " + j.status}
-        >
-          {i + 1}
-        </span>
-      ))}
-      {(["maya", "sam"] as Person[])
-        .filter((p) => s.sharing[p])
-        .map((p) => (
-          <span
-            className="mover"
-            data-person={p}
-            key={p}
-            style={{
-              left:
-                32 +
-                (p === "maya" ? 0 : 13) +
-                14 * Math.sin(s.tick * 0.6 + (p === "maya" ? 0 : 1)) +
-                "%",
-              top:
-                64 -
-                (p === "maya" ? 0 : 13) -
-                8 * Math.sin(s.tick * 0.6 + (p === "maya" ? 0 : 1)) +
-                "%",
-            }}
-          >
-            {names[p].split(" ")[0]}
-          </span>
-        ))}
-    </div>
-  );
-}
 export default function DemoDesk() {
   const [focus, setFocus] = useState<"organizer" | "maya" | "sam" | "all">(
     "organizer",
@@ -248,9 +152,10 @@ export default function DemoDesk() {
                     sizes="(max-width: 600px) 100vw, 530px"
                   />
                 </div>
-              ) : (
-                <MapViewer><MapBoard s={s}/></MapViewer>
-              )}
+              ) : null}
+              <MapViewer>
+                <RehearsalMap tasks={s.stage === "ready" ? undefined : s.jobs} sharing={s.sharing} tick={s.tick} />
+              </MapViewer>
               {s.stage === "active" && (
                 <details className="pingdrawer">
                   <summary>Check in with a volunteer</summary>
