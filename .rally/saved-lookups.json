@@ -2,5 +2,145 @@
  "geocode:the bowery mission, 227 bowery, new york, ny:40.7205,-73.9876": {
   "fetched_at": "2026-12-05T19:39:20.668Z",
   "data": []
+ },
+ "places:40.7205,-73.9876:3000:community_centre,food_bank,parking,shelter": {
+  "fetched_at": "2026-12-05T19:52:17.625Z",
+  "data": [
+   {
+    "kind": "community_centre",
+    "name": "Chinese American Planning Council",
+    "lat": 40.720009,
+    "lng": -73.991158,
+    "osm_id": "node/2554956078",
+    "distance_m": 305,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "community_centre",
+    "name": "Grand St. Settlement Community Center",
+    "lat": 40.7171594,
+    "lng": -73.9854803,
+    "osm_id": "node/9371206968",
+    "distance_m": 412,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "community_centre",
+    "name": "Wallace S Whittaker Foundation Senior Center",
+    "lat": 40.7136681,
+    "lng": -73.9884395,
+    "osm_id": "node/7633814602",
+    "distance_m": 763,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "community_centre",
+    "name": "Good Old Lower East Side",
+    "lat": 40.7272198,
+    "lng": -73.9794026,
+    "osm_id": "node/6347727787",
+    "distance_m": 1018,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "community_centre",
+    "name": "Good Old Lower East Side",
+    "lat": 40.7272707,
+    "lng": -73.9793594,
+    "osm_id": "node/6347727677",
+    "distance_m": 1024,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "parking",
+    "name": null,
+    "lat": 40.7125476,
+    "lng": -73.9959667,
+    "osm_id": "way/242113919",
+    "distance_m": 1131,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "parking",
+    "name": null,
+    "lat": 40.709937,
+    "lng": -73.9878504,
+    "osm_id": "way/1188676841",
+    "distance_m": 1175,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "parking",
+    "name": null,
+    "lat": 40.7125829,
+    "lng": -74.0000616,
+    "osm_id": "way/890862758",
+    "distance_m": 1370,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "community_centre",
+    "name": "The Kavanah Space",
+    "lat": 40.7318569,
+    "lng": -73.995658,
+    "osm_id": "node/14229043049",
+    "distance_m": 1434,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "community_centre",
+    "name": "CB1",
+    "lat": 40.7127141,
+    "lng": -74.0038708,
+    "osm_id": "node/4922112707",
+    "distance_m": 1622,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "parking",
+    "name": null,
+    "lat": 40.7184039,
+    "lng": -74.008571,
+    "osm_id": "way/1566536014",
+    "distance_m": 1783,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "community_centre",
+    "name": "Lillian Grolitzer Community Room",
+    "lat": 40.7093837,
+    "lng": -74.0035556,
+    "osm_id": "node/12352274251",
+    "distance_m": 1827,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "parking",
+    "name": null,
+    "lat": 40.7045584,
+    "lng": -73.9716319,
+    "osm_id": "way/825868586",
+    "distance_m": 2226,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "parking",
+    "name": null,
+    "lat": 40.7053793,
+    "lng": -73.9662858,
+    "osm_id": "way/676837932",
+    "distance_m": 2461,
+    "via": "Nominatim search"
+   },
+   {
+    "kind": "parking",
+    "name": null,
+    "lat": 40.7186598,
+    "lng": -73.9542172,
+    "osm_id": "way/929240488",
+    "distance_m": 2821,
+    "via": "Nominatim search"
+   }
+  ]
  }
 }
