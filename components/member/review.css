@@ -893,3 +893,25 @@ body:has(.simpledesk, .rallyhome, .phone, .joinpage) {
     border-top: 1.5px solid var(--poster-ink);
   }
 }
+
+.crewDialog,.mapDialog{padding:0;color:var(--poster-ink);background:var(--poster-paper);border:1px solid var(--poster-ink);margin:auto}
+.crewDialog::backdrop,.mapDialog::backdrop{background:#201e33a8}
+.crewDialog{width:min(390px,92vw);border-radius:18px;padding:16px}
+.crewDialog header,.crewRow{display:flex;align-items:center;gap:12px}
+.crewDialog header{justify-content:space-between;margin-bottom:8px}.crewDialog h2{font:700 25px Georgia,serif}
+.crewDialog header button{width:42px;height:42px;font-size:24px}
+.crewRow{width:100%;padding:12px 4px;text-align:left;border-top:1px solid #d9d2c8}
+.crewRow small{display:block;color:#535165}.crewRow>span:last-child:not(:nth-child(2)){margin-left:auto}
+.crewInitial{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#d3c5f4;font-weight:750}
+.crewInitial[data-person=sam]{background:#abd8ed}.crewInitial[data-person=noor]{background:#ffdb91}
+.mapViewer{position:relative}.expandMap{position:absolute;right:10px;top:10px;z-index:1;border:1px solid #c8c4cd;border-radius:30px;background:#fffaf0;color:#242337;font-weight:700;font-size:13px;padding:9px 12px}
+.mapDialog{width:100vw;height:100dvh;max-width:none;max-height:none;border:0}
+.mapDialog .mapboard,.mapDialog .miniAtlas{height:100%;width:100%;margin:0;border-radius:0}
+.phone .mapViewer .miniAtlas{margin-top:0}
+.taskMeta,.fileName{font-size:14px;line-height:1.45;color:#504d59}.fileName{overflow-wrap:anywhere}
+.phone .taskcard:before{display:none}
+.phone label.photoPick{position:relative;display:grid;place-items:center;background:#272539;color:white;min-height:46px;border-radius:10px;cursor:pointer}
+.phone label.photoPick:focus-within{outline:3px solid #aa771c;outline-offset:3px}
+.phone .photoPick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0;margin:0;cursor:pointer}
+.taskcard form:has(.fileName) .photoPick{background:#f2edf7;color:#29243b}
+@media(prefers-reduced-motion:no-preference){.crewDialog[open],.mapDialog[open]{animation:poster-in 180ms ease-out}}
