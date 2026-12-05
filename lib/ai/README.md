@@ -16,6 +16,24 @@ All four follow CONTRACT.md. They may also return extra fields, which clients ca
 
 With `NEXT_PUBLIC_MOCK=1` these routes still run the real agents, against the in-memory store in `scenarios.ts`. The simulated missions are bread `9a000000-0000-4000-8000-000000000011` and beach `…000000000012`. The fixture missions work too. With no `OPENAI_API_KEY`, the planner saves the fallback plan and replan uses the rules engine, so the demo still works offline.
 
+## Mock-mode test tool
+
+`POST /api/ai/dev` only works with `NEXT_PUBLIC_MOCK=1`. Its `action` can be:
+
+- **`state`:** shows the mission's tasks, who is on each, the latest plan and the activity log.
+- **`approve`:** applies the latest pending plan. It works like `approve_plan` in the database.
+- **`dropout`:** the first driver taps "Can't do it". Pass `user_id` to pick someone else.
+- **`warm`:** fetches the weather, alerts and places for a mission ahead of time.
+- **`reset`:** puts all the mock data back to the start.
+
+Each action uses the bread mission unless you pass `mission_id`.
+
+## Saved copies of map data
+
+The place search tries three Overpass servers in turn, with 4 s each. Every good place, route or geocoding answer is also saved to `.rally/saved-lookups.json`. If a service is down later, Rally uses the saved answer, and the activity log says "live service down; saved copy from <time>". Weather and alerts are never served from a saved copy.
+
+Before the demo, run `warm` once for each demo mission on working Wi-Fi. Committing the file shares those copies with the team.
+
 ## For the UI (P3, P4)
 
 - **Warnings** are in `changes.risks`, prefixed with `Warning: `. Show them as warnings on Plan review.
