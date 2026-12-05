@@ -187,7 +187,7 @@ export function GroupScreen({ groupId }: { groupId: string }) {
     const message = error || "This group could not be loaded.";
     return (
       <LightPage>
-        <TextLink href="/organizer">Your groups</TextLink>
+        <TextLink href="/organizer">← Back to groups</TextLink>
         <div className="mt-8">
           {needsSignIn(message) ? (
             <Problem message={message} href="/organizer" hrefLabel="Go to sign in" />
@@ -204,7 +204,7 @@ export function GroupScreen({ groupId }: { groupId: string }) {
 
   return (
     <LightPage>
-      <TextLink href="/organizer">Your groups</TextLink>
+      <TextLink href="/organizer">← Back to groups</TextLink>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Chip>{typeLabel(group.type)}</Chip>
         <SimulatedBanner show={showSimulated(group.name)} />
