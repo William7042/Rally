@@ -9,6 +9,7 @@ import type { z } from "zod";
 import type { Store } from "./store";
 
 export const MAX_TOOL_CALLS = 10;
+
 export const TOOL_TIMEOUT_MS = 8_000;
 export const DEFAULT_MODEL = "gpt-6.2-astra";
 

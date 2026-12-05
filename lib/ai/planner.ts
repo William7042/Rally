@@ -10,6 +10,7 @@ import {
   MAX_STEPS, MAX_TASKS, PLAN_SAFETY, TIME_RULE, localTime, cloneBusy, repairTask, reserve, shape, taskErrors, taskOut, toPlanTask, type TaskOut,
 } from "./plan";
 import type { MissionContext, Store } from "./store";
+import { shiftLimits } from "./rules";
 import { candidatesFor, missionTools } from "./tools";
 
 export const planOut = z.object({
@@ -55,12 +56,21 @@ export async function gatherFacts(ctx: MissionContext, store: Store) {
   return Object.fromEntries(results);
 }
 
+/** Relief plans follow the service lines disaster agencies use, so they read like a real operation. */
+export const RELIEF_LINES = `This is a disaster-relief mission. Organize tasks by the service lines relief agencies like the Red Cross use, and start each task title with its line, e.g. "Distribution · Hand out supply kits":
+  - Distribution: emergency supplies handed out at a fixed distribution site (the hub) or delivered to partner sites.
+  - Feeding: meals, snacks and water served at the hub or a partner shelter.
+  - Shelter support: setting up and staffing a partner shelter or warming centre (cots, supplies, check-in desk), never inside private homes.
+  - Logistics: receiving donations, sorting, packing, loading and driving to partner sites.
+  - Volunteer intake: greeting new volunteers, a safety briefing, and handing out simple jobs.
+Use only the lines the goal needs. Trained roles (first aid, food handling, driving) go to members who have them.`;
+
 export function planInstructions(ctx: MissionContext) {
   return `You are Rally's Planner. Turn a volunteer group's goal into a short, safe, doable plan.
-
+${ctx.mission.type === "relief" ? `\n${RELIEF_LINES}\n` : ""}
 Return JSON only, matching the schema. Rules:
 - At most ${MAX_TASKS} tasks; aim for 3–6. A task card shows at most ${MAX_STEPS} lines. Rally adds one line for "proof" and one for "use_by" when they're set, so write at most ${MAX_STEPS - 2} steps for food tasks with both, and never write those lines yourself.
-- Size tasks to the team you're given (team summary), and set requires (transport, lifting, certs) to what the task really needs.
+- Size tasks to the team you're given (team summary). Each person may work at most ${shiftLimits().dailyMinutes / 60} hours and needs a break after ${shiftLimits().continuousMinutes / 60} hours in a row, so split long work into shifts. Set requires (transport, lifting, certs) to what the task really needs.
 - Every task starts and ends inside the mission window (${ctx.mission.starts_at} to ${ctx.mission.ends_at}). Times are ISO 8601 with offset.
 - "proof" says what photo shows the task is done, e.g. "Crates stacked at the shelter door". Use "" when no photo is needed.
 - "use_by" is an ISO time for food tasks (when the food must be used or handed over), otherwise "".

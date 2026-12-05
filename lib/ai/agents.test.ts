@@ -327,3 +327,47 @@ test("relief: disaster data is gathered, and a SIMULATED warning drives a labele
   assert.ok(change.op === "update" && change.fields.title === "Hand out kits inside the hub" && change.fields.lat === m.lat);
   assert.equal(change.op === "update" && change.fields.assignees?.length, 2, "the people on it stay");
 });
+
+test("surge: walk-ups grow teams and fill simple new work, never trained roles", async () => {
+  const { walkUps } = await import("./scenarios");
+  const store = new MockStore();
+  const m = store.state.missions.find((x) => x.id === SCENARIO.reliefMission)!;
+  const base = { place: "Red Hook community center", lat: m.lat, lng: m.lng, proof: "", use_by: "", assignees: [] as { user_id: string; reason: string }[] };
+  const plan: PlanOut = {
+    summary: "Run the hub.", why_this_time: "Checked.", supplies: [], risks: [], warnings: [],
+    tasks: [
+      { ...base, title: "Logistics · Sort donations", starts_at: m.starts_at, minutes: 120, people_needed: 2, requires: { transport: "none", lifting: "light", certs: [] }, steps: ["Sort by type"] },
+      { ...base, title: "Logistics · Drive kits to partner sites", starts_at: m.starts_at, minutes: 90, people_needed: 1, requires: { transport: "car", lifting: "light", certs: [] }, steps: ["Load", "Drive"] },
+    ],
+  };
+  await runPlanner(SCENARIO.reliefMission, store, { client: model([() => answer(plan), () => answer({ tasks: [], warnings: [] })]) });
+  store.applyPlan(store.state.plan_versions.at(-1)!.id);
+  const added = walkUps(12, m);
+  store.state.members.set(SCENARIO.reliefGroup, [...store.state.members.get(SCENARIO.reliefGroup)!, ...added]);
+  const sort = store.state.tasks.find((t) => t.title.includes("Sort"))!;
+  const drive = store.state.tasks.find((t) => t.title.includes("Drive"))!;
+  const driver = added.find((w) => w.transport === "car")!;
+  const adultWalkUps = added.filter((w) => w.age_band === "adult" && w.lifting !== "none" && w.mobility.length === 0);
+  const taskOf = (t: typeof sort, people: number, assignees: { user_id: string; reason: string }[]) => ({
+    ...base, title: t.title, starts_at: t.starts_at, minutes: t.minutes, people_needed: people,
+    requires: { transport: t.req_transport, lifting: t.req_lifting, certs: t.req_certs }, steps: t.steps, assignees,
+  });
+  const ai = model([
+    () => answer({ summary: "Absorb walk-ups.", warnings: [], changes: [
+      { op: "update", task_id: sort.id, why: "More hands.", task: taskOf(sort, 6, adultWalkUps.slice(0, 4).map((w) => ({ user_id: w.user_id, reason: "Walk-up, can sort." }))) },
+      { op: "update", task_id: drive.id, why: "Second driver.", task: taskOf(drive, 2, [{ user_id: driver.user_id, reason: "Has a car." }]) },
+    ] }),
+    () => answer({ summary: "Absorb walk-ups.", warnings: [], changes: [
+      { op: "update", task_id: sort.id, why: "More hands.", task: taskOf(sort, 6, adultWalkUps.slice(0, 4).map((w) => ({ user_id: w.user_id, reason: "Walk-up, can sort." }))) },
+      { op: "add", task_id: "", why: "Greet arrivals.", task: { ...base, title: "Volunteer intake · Greet and brief walk-ups", starts_at: m.starts_at, minutes: 60, people_needed: 2, requires: { transport: "none", lifting: "none", certs: [] }, steps: ["Give the safety briefing"], assignees: [] } },
+    ] }),
+  ]);
+  const res = await runReplan(SCENARIO.reliefMission, "SURGE: 12 walk-up volunteers just joined by QR", store, { client: ai });
+  assert.match((ai.bodies[1].input.at(-1) as { content: string }).content, /walk-up: training not verified/);
+  const changes = store.state.plan_versions.find((p) => p.id === res.plan_version_id)!.changes.changes;
+  const sortChange = changes.find((c) => c.op === "update" && c.task_id === sort.id);
+  assert.ok(sortChange && sortChange.op === "update" && sortChange.fields.people_needed === 6);
+  assert.equal(sortChange.op === "update" && sortChange.fields.assignees!.length, 6, "existing sorters stay, walk-ups fill the rest");
+  assert.ok(changes.some((c) => c.op === "add" && c.task.title.startsWith("Volunteer intake")));
+  assert.ok(!changes.some((c) => c.op === "update" && c.task_id === drive.id), "no walk-up driver");
+});

@@ -123,3 +123,27 @@ export function buildScenarios(now = Date.now()): MockState {
     agent_log: [],
   };
 }
+
+export const WALK_UP_NOTE = "Walk-up volunteer: joined today by QR; training and certifications not verified.";
+
+/** Simulated walk-up volunteers for the surge demo: willing, mostly untrained, few vehicles. */
+export function walkUps(count: number, window: { starts_at: string; ends_at: string }, seed = Date.now()): Member[] {
+  const skills = ["Sorting", "Packing", "Lifting", "Setup", "Greeting", "Cleaning"];
+  const languages = [["English"], ["English", "Spanish"], ["English"], ["English", "Mandarin"], ["English"], ["English", "Arabic"]];
+  return Array.from({ length: count }, (_, i): Member => ({
+    user_id: crypto.randomUUID(),
+    name: `Simulated · Walk-up ${String(seed).slice(-3)}-${i + 1}`,
+    role: "member",
+    skills: [skills[i % skills.length]],
+    certs: [],
+    transport: i % 9 === 4 ? "car" : "none",
+    lifting: i % 4 === 0 ? "heavy" : i % 5 === 3 ? "none" : "light",
+    mobility: i % 10 === 7 ? ["Seated tasks"] : [],
+    languages: languages[i % languages.length],
+    interests: [],
+    age_band: i % 8 === 5 ? "minor" : "adult",
+    radius_km: 5,
+    notes: WALK_UP_NOTE,
+    availability: JSON.stringify([window]),
+  }));
+}
