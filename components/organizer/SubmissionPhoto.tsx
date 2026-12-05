@@ -16,12 +16,12 @@ function isSimulated(path: string): boolean {
 
 function frame(tone: Tone): string {
   return tone === "dark"
-    ? "overflow-hidden rounded-md border border-white/15 bg-[#0b1218]"
+    ? "overflow-hidden rounded-xl border border-[#c9d3c3] bg-white"
     : "overflow-hidden rounded-md border border-divider bg-white";
 }
 
 export function SimulatedGraphic({ tone = "light" }: { tone?: Tone }) {
-  const stroke = tone === "dark" ? "#e7eef4" : "#155d79";
+  const stroke = "#173f35";
   return (
     <figure className={`flex h-56 flex-col items-center justify-center gap-3 ${frame(tone)}`}>
       <svg viewBox="0 0 140 80" className="h-24 w-40" aria-hidden="true">
@@ -78,7 +78,7 @@ export function SubmissionPhoto({ path, tone = "light" }: { path: string; tone?:
   }, [trimmed]);
 
   if (!trimmed) {
-    return <p className={tone === "dark" ? "text-[#93a4b3]" : "text-muted"}>No photo was attached.</p>;
+    return <p className="text-[#50605a]">No photo was attached.</p>;
   }
   if (isSimulated(trimmed)) return <SimulatedGraphic tone={tone} />;
   if (failed) return <p role="alert">{failed}</p>;
@@ -92,6 +92,6 @@ export function SubmissionPhoto({ path, tone = "light" }: { path: string; tone?:
       />
     );
   }
-  if (!src) return <p className={tone === "dark" ? "text-[#93a4b3]" : "text-muted"}>Loading the photo…</p>;
+  if (!src) return <p className="text-[#50605a]">Loading the photo…</p>;
   return <img src={src} alt="Photo submitted for this task" className={`h-56 w-full object-contain ${frame(tone)}`} />;
 }

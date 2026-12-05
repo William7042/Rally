@@ -1,0 +1,95 @@
+/* Organizer workspace, matched to the Rally home page. */
+.organizer {
+  color: #173f35;
+  background: #f6f4ec;
+}
+
+.organizer h1,
+.organizer h2,
+.organizer h3 {
+  font-family: Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  color: #103d35;
+}
+
+.organizer:not(.org-workspace) h1 {
+  font-size: clamp(40px, 5vw, 56px);
+  line-height: 0.98;
+}
+
+.org-workspace h1 {
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.05;
+}
+
+.organizer h2.text-sm {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #526956;
+}
+
+.organizer a {
+  color: #363347;
+  font-weight: 650;
+  text-underline-offset: 4px;
+}
+
+.organizer a:hover {
+  text-decoration: underline;
+}
+
+.organizer button.bg-accent,
+.organizer button[aria-pressed="true"] {
+  background: #deef9b;
+  color: #193a2b;
+  border-radius: 10px;
+}
+
+.organizer button.bg-accent:hover:enabled {
+  background: #d4e88a;
+}
+
+.organizer span.inline-flex.rounded-full {
+  background: #e4ecd4;
+  color: #173f35;
+}
+
+.organizer .rounded-lg.border.bg-white {
+  border-color: #c9d3c3;
+  border-radius: 22px;
+  box-shadow: 0 5px 20px #18382c10;
+}
+
+.org-frame {
+  overflow: hidden;
+  border: 1px solid #c4cec2;
+  border-radius: 24px;
+  background: #103d35;
+}
+
+.org-panel {
+  background: #edf1e7;
+  border-left: 1px solid #c4cec2;
+}
+
+.org-row {
+  border-radius: 12px;
+}
+
+.org-row:hover {
+  background: #e7ece2;
+}
+
+.org-row[data-selected="true"] {
+  background: white;
+  box-shadow: inset 4px 0 0 #245d48;
+}
+
+.org-code {
+  font-family: ui-monospace, monospace;
+  color: #103d35;
+}

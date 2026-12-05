@@ -31,7 +31,7 @@ function JoinCode({ code }: { code: string }) {
   return (
     <Card>
       <p className="text-sm font-semibold text-muted">Join code</p>
-      <p className="mt-2 text-5xl font-bold tracking-[0.14em]">{code}</p>
+      <p className="org-code mt-2 text-5xl font-bold tracking-[0.14em]">{code}</p>
       <button
         type="button"
         className={`${lightPlainButton} mt-4`}

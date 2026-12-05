@@ -231,7 +231,7 @@ export function NewMissionForm({ groupId }: { groupId: string }) {
             </Button>
           )}
         </div>
-        <div className="h-[32rem] overflow-hidden rounded-lg border border-divider">
+        <div className="org-frame h-[32rem]">
           <RallyMap
             className="h-full w-full"
             tasks={[]}

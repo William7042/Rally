@@ -96,10 +96,10 @@ export function ReviewQueue({
 
   const pending = details.submissions.filter((submission) => submission.decision === null);
   if (pending.length === 0) {
-    return <p className={dark ? "text-lg text-[#93a4b3]" : "text-lg text-muted"}>No photos are waiting.</p>;
+    return <p className={dark ? "text-lg text-[#50605a]" : "text-lg text-muted"}>No photos are waiting.</p>;
   }
 
-  const muted = dark ? "text-[#93a4b3]" : "text-muted";
+  const muted = dark ? "text-[#50605a]" : "text-muted";
   const field = dark ? darkField : lightField;
   const plain = dark ? darkPlainButton : lightPlainButton;
 
@@ -110,7 +110,7 @@ export function ReviewQueue({
         const member = members.find((item) => item.user_id === submission.user_id);
         const problem = cardError[submission.id];
         return (
-          <li key={submission.id} className={dark ? "rounded-lg border border-white/10 p-4" : "rounded-lg border border-divider bg-white p-4"}>
+          <li key={submission.id} className="rounded-[22px] border border-[#c9d3c3] bg-white p-4">
             <h3 className="text-xl font-semibold">{task?.title ?? "Task"}</h3>
             <p className={`mt-1 ${muted}`}>{member?.name ?? "Group member"}</p>
             <div className="mt-4">

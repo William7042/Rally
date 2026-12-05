@@ -108,7 +108,7 @@ export function PlanScreen({ missionId, versionId }: { missionId: string; versio
           {buildError ? (
             <div role="alert">
               <p>{buildError}</p>
-              <p className="text-[#93a4b3]">Try building the plan again.</p>
+              <p className="text-[#50605a]">Try building the plan again.</p>
             </div>
           ) : null}
           {building ? <p role="status">Building the plan…</p> : null}
@@ -275,7 +275,7 @@ function PlanEditor({
 
   return (
     <DarkPage>
-      <header className="border-b border-white/10 px-5 py-4">
+      <header className="border-b border-[#c9d3c3] px-5 py-4">
         <div className="flex flex-wrap gap-4">
           <TextLink href={`/organizer/missions/${missionId}`} dark>Back to the mission</TextLink>
           <TextLink href={`/organizer/groups/${group.id}`} dark>{group.name}</TextLink>
@@ -287,7 +287,7 @@ function PlanEditor({
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="relative min-h-0 flex-1">
+        <div className="org-frame relative m-3 min-h-0 flex-1">
           <RallyMap
             className="h-full w-full"
             tasks={mapTasks}
@@ -296,7 +296,7 @@ function PlanEditor({
             onSelectTask={(id) => document.getElementById(`plan-task-${id}`)?.scrollIntoView({ block: "nearest" })}
           />
         </div>
-        <aside className="min-h-0 w-full flex-1 overflow-y-auto bg-[#15202b] lg:w-[32rem] lg:flex-none">
+        <aside className="org-panel min-h-0 w-full flex-1 overflow-y-auto lg:w-[32rem] lg:flex-none">
           <div className="space-y-6 p-5">
             {reduceMotion || sequenceDone ? null : (
               <button
@@ -317,22 +317,22 @@ function PlanEditor({
                   <li key={entry.id}>
                     <p className="font-semibold">{entry.tool}</p>
                     <p>{entry.summary}</p>
-                    <p className="text-sm text-[#93a4b3]">{formatStamp(entry.created_at)}</p>
+                    <p className="text-sm text-[#50605a]">{formatStamp(entry.created_at)}</p>
                   </li>
                 ))}
               </ul>
             ) : null}
             {ready ? <p className="text-lg">The plan is ready for review.</p> : null}
             <section>
-              <h2 className="text-sm font-semibold tracking-wide text-[#93a4b3]">Summary</h2>
+              <h2 className="text-sm font-semibold tracking-wide text-[#50605a]">Summary</h2>
               <p className="mt-2 text-lg">{plan.changes.summary || "No summary."}</p>
             </section>
             <section>
-              <h2 className="text-sm font-semibold tracking-wide text-[#93a4b3]">Why this time</h2>
+              <h2 className="text-sm font-semibold tracking-wide text-[#50605a]">Why this time</h2>
               <p className="mt-2">{plan.changes.why_time || "No timing note."}</p>
             </section>
             <section>
-              <h2 className="text-sm font-semibold tracking-wide text-[#93a4b3]">Supplies</h2>
+              <h2 className="text-sm font-semibold tracking-wide text-[#50605a]">Supplies</h2>
               {plan.changes.supplies.length === 0 ? <p className="mt-2">None listed.</p> : (
                 <ul className="mt-2 list-disc pl-5">
                   {plan.changes.supplies.map((item) => <li key={item}>{item}</li>)}
@@ -340,7 +340,7 @@ function PlanEditor({
               )}
             </section>
             <section>
-              <h2 className="text-sm font-semibold tracking-wide text-[#93a4b3]">Risks</h2>
+              <h2 className="text-sm font-semibold tracking-wide text-[#50605a]">Risks</h2>
               {plan.changes.risks.length === 0 ? <p className="mt-2">None listed.</p> : (
                 <ul className="mt-2 list-disc pl-5">
                   {plan.changes.risks.map((item) => <li key={item}>{item}</li>)}
@@ -349,13 +349,13 @@ function PlanEditor({
             </section>
             {warnings.length > 0 ? (
               <section className="space-y-2">
-                <h2 className="text-sm font-semibold tracking-wide text-[#93a4b3]">Warnings</h2>
+                <h2 className="text-sm font-semibold tracking-wide text-[#50605a]">Warnings</h2>
                 <ul className="space-y-2">
                   {warnings.map((warning) => (
                     <li key={warning}><MarkNote>{warning}</MarkNote></li>
                   ))}
                 </ul>
-                <p className="text-[#93a4b3]">These are warnings. You can still approve.</p>
+                <p className="text-[#50605a]">These are warnings. You can still approve.</p>
               </section>
             ) : null}
             {replan ? (
@@ -368,11 +368,11 @@ function PlanEditor({
                       .filter((assignment) => assignment.task_id === task.id && assignment.status !== "declined")
                       .map((assignment) => members.find((member) => member.user_id === assignment.user_id)?.name ?? "Group member");
                     return (
-                      <li id={`plan-task-${task.id}`} key={task.id} className="rounded-md border border-white/10 p-3">
+                      <li id={`plan-task-${task.id}`} key={task.id} className="rounded-xl border border-[#c9d3c3] bg-white p-3">
                         <StatusMark status={task.status} />
                         <p className="mt-2 font-semibold">{task.title}</p>
-                        <p className="text-sm text-[#93a4b3]">{names.length > 0 ? names.join(", ") : "Unassigned"}</p>
-                        <p className="text-sm text-[#93a4b3]">{task.place} · {formatTaskWhen(task.starts_at, task.minutes)}</p>
+                        <p className="text-sm text-[#50605a]">{names.length > 0 ? names.join(", ") : "Unassigned"}</p>
+                        <p className="text-sm text-[#50605a]">{task.place} · {formatTaskWhen(task.starts_at, task.minutes)}</p>
                       </li>
                     );
                   })}
@@ -403,7 +403,7 @@ function PlanEditor({
                 {rejectError ? (
                   <div role="alert">
                     <p>{rejectError}</p>
-                    <p className="text-[#93a4b3]">Try rejecting again.</p>
+                    <p className="text-[#50605a]">Try rejecting again.</p>
                   </div>
                 ) : null}
                 {busy ? <p role="status">Saving the decision…</p> : null}
@@ -439,11 +439,11 @@ function TaskCard({
 }) {
   const steps = open ? task.steps : task.steps.slice(0, 5);
   return (
-    <article id={`plan-task-${task.key}`} className="rounded-md border border-white/10 p-4">
+    <article id={`plan-task-${task.key}`} className="rounded-xl border border-[#c9d3c3] bg-white p-4">
       {task.op === "cancel" ? <StatusMark status="cancelled" /> : null}
       <h3 className="text-lg font-semibold">{task.title}</h3>
       {task.op === "cancel" ? <p className="mt-2">This task would be cancelled.</p> : null}
-      <p className="mt-2 text-sm text-[#93a4b3]">{task.place || "No place listed."} · {formatTaskWhen(task.starts_at, task.minutes)}</p>
+      <p className="mt-2 text-sm text-[#50605a]">{task.place || "No place listed."} · {formatTaskWhen(task.starts_at, task.minutes)}</p>
       {steps.length > 0 ? (
         <ol className="mt-3 list-decimal space-y-1 pl-5">
           {steps.map((step, index) => <li key={`${step}-${index}`}>{step}</li>)}
@@ -477,7 +477,7 @@ function TaskCard({
                     ))}
                   </select>
                 </label>
-                {slot.user_id ? <p className="mt-1 text-sm text-[#93a4b3]">{slot.reason || "No reason yet."}</p> : null}
+                {slot.user_id ? <p className="mt-1 text-sm text-[#50605a]">{slot.reason || "No reason yet."}</p> : null}
               </div>
             ))}
           </div>
