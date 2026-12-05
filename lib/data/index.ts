@@ -4,6 +4,9 @@ import type {
   ReviewDecision, Submission, Task, TaskAction, TaskStatus, UUID,
 } from "../types";
 import { demo, DEMO_EMAIL, DEMO_USER_ID } from "./fixtures";
+import * as live from "./live";
+
+const mock = process.env.NEXT_PUBLIC_MOCK === "1";
 
 export interface Session {
   user: { id: UUID; email: string };
@@ -24,12 +27,6 @@ function demoSession(email: string, id: UUID): Session {
   return { user: { email, id }, access_token: "simulated-session" };
 }
 
-function mockOnly() {
-  if (process.env.NEXT_PUBLIC_MOCK !== "1") {
-    throw new Error("Rally's data client currently requires NEXT_PUBLIC_MOCK=1.");
-  }
-}
-
 function getRow<T>(rows: T[], predicate: (row: T) => boolean, label: string): T {
   const row = rows.find(predicate);
   if (!row) throw new Error(`${label} not found.`);
@@ -37,7 +34,6 @@ function getRow<T>(rows: T[], predicate: (row: T) => boolean, label: string): T 
 }
 
 function activeUser() {
-  mockOnly();
   return session.user.id;
 }
 
@@ -50,12 +46,12 @@ function emit(missionId: UUID) {
 }
 
 export async function getSession(): Promise<Session> {
-  mockOnly();
+  if (!mock) return live.getSession();
   return structuredClone(session);
 }
 
-export async function signIn(email: string, _password: string): Promise<Session> {
-  mockOnly();
+export async function signIn(email: string, password: string): Promise<Session> {
+  if (!mock) return live.signIn(email, password);
   const address = email.trim().toLowerCase();
   const id = accounts.get(address);
   if (!id) throw new Error("Simulated account not found.");
@@ -63,8 +59,8 @@ export async function signIn(email: string, _password: string): Promise<Session>
   return getSession();
 }
 
-export async function signUp(email: string, _password: string): Promise<Session> {
-  mockOnly();
+export async function signUp(email: string, password: string): Promise<Session> {
+  if (!mock) return live.signUp(email, password);
   const address = email.trim().toLowerCase();
   if (!address) throw new Error("Enter an email address.");
   if (accounts.has(address)) throw new Error("Simulated account already exists.");
@@ -75,18 +71,19 @@ export async function signUp(email: string, _password: string): Promise<Session>
 }
 
 export async function getMyGroups(): Promise<Group[]> {
+  if (!mock) return live.getMyGroups();
   const userId = activeUser();
   const groups = state.memberships.filter(({ user_id }) => user_id === userId);
   return structuredClone(state.groups.filter(({ id }) => groups.some(({ group_id }) => group_id === id)));
 }
 
 export async function getGroup(id: UUID): Promise<Group> {
-  mockOnly();
+  if (!mock) return live.getGroup(id);
   return structuredClone(getRow(state.groups, (group) => group.id === id, "Group"));
 }
 
 export async function getMembers(groupId: UUID): Promise<GroupMember[]> {
-  mockOnly();
+  if (!mock) return live.getMembers(groupId);
   return structuredClone(state.memberships
     .filter(({ group_id }) => group_id === groupId)
     .flatMap(({ user_id, role, availability }) => {
@@ -96,12 +93,12 @@ export async function getMembers(groupId: UUID): Promise<GroupMember[]> {
 }
 
 export async function getMissions(groupId: UUID): Promise<Mission[]> {
-  mockOnly();
+  if (!mock) return live.getMissions(groupId);
   return structuredClone(state.missions.filter(({ group_id }) => group_id === groupId));
 }
 
 export async function getMission(id: UUID): Promise<MissionDetails> {
-  mockOnly();
+  if (!mock) return live.getMission(id);
   const mission = getRow(state.missions, (item) => item.id === id, "Mission");
   const tasks = state.tasks.filter(({ mission_id }) => mission_id === id);
   const taskIds = new Set(tasks.map((task) => task.id));
@@ -116,6 +113,7 @@ export async function getMission(id: UUID): Promise<MissionDetails> {
 }
 
 export async function getMyTasks(missionId?: UUID): Promise<Task[]> {
+  if (!mock) return live.getMyTasks(missionId);
   const userId = activeUser();
   const ids = new Set(state.assignments
     .filter(({ user_id, status }) => user_id === userId && status !== "declined")
@@ -125,6 +123,7 @@ export async function getMyTasks(missionId?: UUID): Promise<Task[]> {
 }
 
 export async function getLocations(missionId: UUID): Promise<Location[]> {
+  if (!mock) return live.getLocations(missionId);
   const userId = activeUser();
   const mission = getRow(state.missions, ({ id }) => id === missionId, "Mission");
   const membership = state.memberships.find(({ group_id, user_id }) =>
@@ -144,7 +143,7 @@ export async function getLocations(missionId: UUID): Promise<Location[]> {
 }
 
 export function subscribeMission(id: UUID, onChange: () => void): () => void {
-  mockOnly();
+  if (!mock) return live.subscribeMission(id, onChange);
   const callbacks = listeners.get(id) ?? new Set();
   const listener = () => {
     if (callbacks.has(listener)) onChange();
@@ -159,6 +158,7 @@ export function subscribeMission(id: UUID, onChange: () => void): () => void {
 }
 
 export async function createGroup(input: GroupInput): Promise<{ group: Group }> {
+  if (!mock) return live.api("groups", "POST", input);
   const userId = activeUser();
   const id = crypto.randomUUID();
   const group = { ...input, id, join_code: id.slice(0, 8).toUpperCase(), created_at: now() };
@@ -168,6 +168,7 @@ export async function createGroup(input: GroupInput): Promise<{ group: Group }> 
 }
 
 export async function joinGroup(code: string): Promise<{ group: Group }> {
+  if (!mock) return live.api("groups/join", "POST", { code });
   const userId = activeUser();
   const group = getRow(state.groups, ({ join_code }) => join_code === code.trim().toUpperCase(), "Group");
   if (!state.memberships.some(({ group_id, user_id }) => group_id === group.id && user_id === userId)) {
@@ -177,6 +178,7 @@ export async function joinGroup(code: string): Promise<{ group: Group }> {
 }
 
 export async function updateProfile(input: ProfileInput): Promise<{ profile: Profile }> {
+  if (!mock) return live.api("profile", "PUT", { profile: input });
   const userId = activeUser();
   const index = state.profiles.findIndex(({ user_id }) => user_id === userId);
   const profile = {
@@ -190,7 +192,7 @@ export async function updateProfile(input: ProfileInput): Promise<{ profile: Pro
 }
 
 export async function createMission(input: MissionInput): Promise<{ mission: Mission }> {
-  mockOnly();
+  if (!mock) return live.api("missions", "POST", input);
   getRow(state.groups, ({ id }) => id === input.group_id, "Group");
   const mission: Mission = {
     ...input, id: crypto.randomUUID(), status: "draft", created_at: now(),
@@ -204,7 +206,7 @@ export async function createMission(input: MissionInput): Promise<{ mission: Mis
 export async function approvePlan(
   id: UUID, approve: boolean, changes?: PlanChanges,
 ): Promise<{ ok: true }> {
-  mockOnly();
+  if (!mock) return live.api(`plans/${encodeURIComponent(id)}/approve`, "POST", { approve, changes });
   const plan = getRow(state.plan_versions, (item) => item.id === id, "Plan");
   plan.status = approve ? "approved" : "rejected";
   if (changes) plan.changes = structuredClone(changes);
@@ -217,6 +219,7 @@ const taskStatuses: Record<TaskAction, TaskStatus> = {
 };
 
 export async function respondToTask(id: UUID, action: TaskAction, note?: string): Promise<{ task: Task }> {
+  if (!mock) return live.api(`tasks/${encodeURIComponent(id)}/respond`, "POST", { action, note });
   const userId = activeUser();
   const task = getRow(state.tasks, (item) => item.id === id, "Task");
   const assignment = state.assignments.find(({ task_id, user_id }) => task_id === id && user_id === userId);
@@ -235,6 +238,12 @@ export async function respondToTask(id: UUID, action: TaskAction, note?: string)
 }
 
 export async function submitTask(id: UUID, photo: File, note = ""): Promise<{ submission: Submission }> {
+  if (!mock) {
+    const form = new FormData();
+    form.set("photo", photo);
+    form.set("note", note);
+    return live.api(`tasks/${encodeURIComponent(id)}/submit`, "POST", form);
+  }
   const userId = activeUser();
   const task = getRow(state.tasks, (item) => item.id === id, "Task");
   const submission: Submission = {
@@ -247,8 +256,8 @@ export async function submitTask(id: UUID, photo: File, note = ""): Promise<{ su
   return structuredClone({ submission });
 }
 
-export async function reviewSubmission(id: UUID, decision: ReviewDecision, _note?: string): Promise<{ ok: true }> {
-  mockOnly();
+export async function reviewSubmission(id: UUID, decision: ReviewDecision, note?: string): Promise<{ ok: true }> {
+  if (!mock) return live.api(`submissions/${encodeURIComponent(id)}/review`, "POST", { decision, note });
   const submission = getRow(state.submissions, (item) => item.id === id, "Submission");
   const task = getRow(state.tasks, ({ id }) => id === submission.task_id, "Task");
   submission.decision = decision;
@@ -258,6 +267,7 @@ export async function reviewSubmission(id: UUID, decision: ReviewDecision, _note
 }
 
 export async function shareLocation(input: LocationInput): Promise<{ ok: true }> {
+  if (!mock) return live.api("location", "POST", input);
   const userId = activeUser();
   const mission = getRow(state.missions, ({ id }) => id === input.mission_id, "Mission");
   if (mission.status === "done") throw new Error("This mission has ended.");
@@ -277,6 +287,7 @@ export async function shareLocation(input: LocationInput): Promise<{ ok: true }>
 }
 
 export async function stopSharingLocation(missionId: UUID): Promise<{ ok: true }> {
+  if (!mock) return live.api(`location?${new URLSearchParams({ mission_id: missionId })}`, "DELETE");
   const userId = activeUser();
   const index = state.locations.findIndex(({ mission_id, user_id }) =>
     mission_id === missionId && user_id === userId);
@@ -288,7 +299,6 @@ export async function stopSharingLocation(missionId: UUID): Promise<{ ok: true }
 }
 
 function simulatePlan(id: UUID, reason?: string): { plan_version_id: UUID } {
-  mockOnly();
   const mission = getRow(state.missions, (item) => item.id === id, "Mission");
   const changes: PlanChanges = structuredClone(demo.plan_versions[0].changes);
   changes.summary = reason ? `Simulated revision for ${mission.goal}: ${reason}` : `Simulated plan for ${mission.goal}`;
@@ -301,17 +311,19 @@ function simulatePlan(id: UUID, reason?: string): { plan_version_id: UUID } {
 }
 
 export async function planMission(id: UUID): Promise<{ plan_version_id: UUID }> {
+  if (!mock) return live.api(`missions/${encodeURIComponent(id)}/plan`);
   return simulatePlan(id);
 }
 
 export async function replanMission(id: UUID, reason: string): Promise<{ plan_version_id: UUID }> {
+  if (!mock) return live.api(`missions/${encodeURIComponent(id)}/replan`, "POST", { reason });
   return simulatePlan(id, reason);
 }
 
 export async function getHelp(
-  groupId: UUID, _message: string,
+  groupId: UUID, message: string,
 ): Promise<{ reply: string; suggestions: { task_id: UUID; why: string }[] }> {
-  mockOnly();
+  if (!mock) return live.api("help", "POST", { group_id: groupId, message });
   const missionIds = new Set(state.missions
     .filter(({ group_id }) => group_id === groupId)
     .map(({ id }) => id));
@@ -326,7 +338,7 @@ export async function getHelp(
 }
 
 export async function checkSubmission(id: UUID): Promise<{ ai_verdict: AiVerdict; ai_note: string }> {
-  mockOnly();
+  if (!mock) return live.api(`submissions/${encodeURIComponent(id)}/check`);
   const submission = getRow(state.submissions, (item) => item.id === id, "Submission");
   const task = getRow(state.tasks, ({ id }) => id === submission.task_id, "Task");
   submission.ai_verdict = "unclear";
