@@ -174,7 +174,7 @@ export async function runReplan(missionId: UUID, reason: string, store: Store, o
         instructions: `You are Rally's Replanner. Something changed during a live volunteer mission. Repair the plan with as few changes as possible.
 
 - Only change the affected tasks listed. Never change verified tasks. Leave everything else alone.
-- For a dropout, use op "reassign" with task_id and task: null, OR op "update" with the full corrected task. Find replacements with find_candidates (exclude people who declined) and give each new person a one-line "why you" reason.
+- For a dropout, use op "reassign" with task_id and task: null, OR op "update" with the full corrected task. Find replacements with find_candidates, passing the task's task_id (people who declined are left out for you) and give each new person a one-line "why you" reason.
 - Use "cancel" only when a task can't be done safely. Use "add" (task_id "") only when a new task is truly needed.
 - People who already accepted stay on their task.
 - Keep each task's existing steps unless the change requires new ones; at most 5 steps including proof.

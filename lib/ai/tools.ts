@@ -122,6 +122,7 @@ export function missionTools(ctx: MissionContext): AgentTool[] {
         people_needed: int(),
         requires: obj({ transport, lifting, certs: arr(str()) }),
         already_assigned_in_this_plan: arr(str("user_id"), "Everyone you have already put on other tasks in this plan, once per task"),
+        task_id: str("The existing task's id when replanning, otherwise \"\""),
       }),
       run: async (a) => {
         const req = a.requires as { transport: Transport; lifting: Lifting; certs: string[] };
@@ -130,14 +131,17 @@ export function missionTools(ctx: MissionContext): AgentTool[] {
           starts_at: String(a.starts_at), minutes: Number(a.minutes), people_needed: Number(a.people_needed),
           req_transport: req.transport, req_lifting: req.lifting, req_certs: req.certs,
         };
-        return candidatesFor(ctx, task, (a.already_assigned_in_this_plan as string[]) ?? []);
+        const taskId = String(a.task_id ?? "");
+        // Never offer a task back to someone who declined it.
+        const declined = ctx.assignments.filter((x) => x.task_id === taskId && x.status === "declined").map((x) => x.user_id);
+        return candidatesFor(ctx, task, (a.already_assigned_in_this_plan as string[]) ?? [], declined, taskId || undefined);
       },
     },
   ];
 }
 
-export function candidatesFor(ctx: MissionContext, task: TaskShape, extraLoad: string[] = [], exclude: string[] = []) {
-  const rules = ruleContext(ctx, extraLoad);
+export function candidatesFor(ctx: MissionContext, task: TaskShape, extraLoad: string[] = [], exclude: string[] = [], ignoreTaskId?: string) {
+  const rules = { ...ruleContext(ctx, extraLoad), ignoreTaskId };
   const pool = ctx.members.filter((m) => !exclude.includes(m.user_id));
   const ranked = rankCandidates(pool, task, rules);
   if (!ranked.length) {

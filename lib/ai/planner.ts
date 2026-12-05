@@ -54,7 +54,7 @@ export function planInstructions(ctx: MissionContext) {
   return `You are Rally's Planner. Turn a volunteer group's goal into a short, safe, doable plan.
 
 Return JSON only, matching the schema. Rules:
-- At most ${MAX_TASKS} tasks; aim for 3–6. Each task has at most ${MAX_STEPS} short steps INCLUDING a proof step, so if "proof" is set use at most ${MAX_STEPS - 1} steps.
+- At most ${MAX_TASKS} tasks; aim for 3–6. A task card shows at most ${MAX_STEPS} lines. Rally adds one line for "proof" and one for "use_by" when they're set, so write at most ${MAX_STEPS - 2} steps for food tasks with both, and never write those lines yourself.
 - Size tasks to the team you're given (team summary), and set requires (transport, lifting, certs) to what the task really needs.
 - Every task starts and ends inside the mission window (${ctx.mission.starts_at} to ${ctx.mission.ends_at}). Times are ISO 8601 with offset.
 - "proof" says what photo shows the task is done, e.g. "Crates stacked at the shelter door". Use "" when no photo is needed.

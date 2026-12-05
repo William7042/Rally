@@ -53,7 +53,8 @@ export function taskErrors(
   }
   if (t.minutes < 5 || t.minutes > 480) errors.push(`${label}: minutes must be 5–480`);
   if (t.people_needed < 1 || t.people_needed > 50) errors.push(`${label}: people_needed must be 1–50`);
-  if (t.steps.length + (t.proof ? 1 : 0) > MAX_STEPS) errors.push(`${label}: at most ${MAX_STEPS} steps including the proof step`);
+  const ownSteps = t.steps.filter((step) => !GENERATED_STEP.test(step.trim())).length;
+  if (ownSteps + (t.proof ? 1 : 0) + (t.use_by ? 1 : 0) > MAX_STEPS) errors.push(`${label}: at most ${MAX_STEPS} steps including the proof and use-by lines Rally adds`);
   if (!Number.isFinite(t.lat) || !Number.isFinite(t.lng) || km(mission, t) > MAX_KM_FROM_MISSION) {
     errors.push(`${label}: location must be a real point within ${MAX_KM_FROM_MISSION} km of the mission`);
   }
@@ -154,8 +155,13 @@ export const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone() });
 
 /** Converts a checked model task into the contract's PlanTask. */
+const GENERATED_STEP = /^(Use by .*|The organizer checks food safety.*|Photo proof:.*)$/i;
+
 export function toPlanTask(t: TaskOut, missionType: string): PlanTask {
-  const steps = [...t.steps];
+  // Rally writes these lines itself; drop any copies the model echoed back.
+  const safetyLine = Boolean(t.use_by) || (missionType === "food" && t.requires.transport !== "none");
+  const steps = t.steps.filter((step) => !GENERATED_STEP.test(step.trim()))
+    .slice(0, MAX_STEPS - (safetyLine ? 1 : 0) - (t.proof ? 1 : 0));
   if (t.use_by) steps.push(`Use by ${clock(t.use_by)}. The organizer checks food safety before handoff.`);
   else if (missionType === "food" && t.requires.transport !== "none") {
     steps.push("The organizer checks food safety before handoff.");
@@ -163,7 +169,7 @@ export function toPlanTask(t: TaskOut, missionType: string): PlanTask {
   if (t.proof) steps.push(`Photo proof: ${t.proof}`);
   return {
     title: t.title.trim().slice(0, 200),
-    steps: steps.slice(0, MAX_STEPS + 1).map((s) => s.slice(0, 2000)),
+    steps: steps.map((s) => s.slice(0, 2000)),
     place: t.place.trim().slice(0, 200) || "Mission point",
     lat: t.lat,
     lng: t.lng,
