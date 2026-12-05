@@ -23,6 +23,8 @@ const store: Store = holder[KEY] ?? (holder[KEY] = {
 export const MIN_INTERVAL_MS: Record<string, number> = {
   "nominatim.openstreetmap.org": 1100,
   "overpass-api.de": 1000,
+  "overpass.kumi.systems": 1000,
+  "overpass.private.coffee": 1000,
   "router.project-osrm.org": 500,
 };
 

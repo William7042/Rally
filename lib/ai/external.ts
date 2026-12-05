@@ -4,9 +4,11 @@
 // only ever copied from responses, never invented.
 
 import { cached, limited } from "./cache";
+import { loadSaved, saveCopy } from "./saved";
 
+/** saved_copy: true means the live service failed and this is the last good answer, from fetched_at. */
 export type External<T> =
-  | { ok: true; source: string; fetched_at: string; data: T }
+  | { ok: true; source: string; fetched_at: string; data: T; saved_copy?: true }
   | { ok: false; source: string; note: string };
 
 export type LatLng = { lat: number; lng: number };
@@ -39,13 +41,13 @@ export function distanceM(a: LatLng, b: LatLng): number {
   return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-async function getJson(url: string, init: RequestInit = {}, okStatuses: number[] = []): Promise<unknown> {
+async function getJson(url: string, init: RequestInit = {}, okStatuses: number[] = [], timeoutMs = TIMEOUT_MS): Promise<unknown> {
   const host = new URL(url).host;
   return limited(host, async () => {
     const response = await fetch(url, {
       ...init,
       headers: { "User-Agent": USER_AGENT, Accept: "application/json", ...(init.headers ?? {}) },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok && !okStatuses.includes(response.status)) {
       throw new NotChecked(`HTTP ${response.status}`);
@@ -64,19 +66,29 @@ function failure(error: unknown): string {
   return "request failed";
 }
 
-async function run<T>(source: string, cacheKey: string, ttlMs: number, fn: () => Promise<T>): Promise<External<T>> {
+/**
+ * Runs a lookup with caching. With `keepCopy`, a good answer is also saved to disk,
+ * and if the live service fails later the saved answer is returned, marked as a
+ * saved copy with its original time. Only slow-changing data (places, routes,
+ * geocoding) keeps copies; weather and alerts are always live or "not checked".
+ */
+async function run<T>(source: string, cacheKey: string, ttlMs: number, fn: () => Promise<T>, keepCopy = false): Promise<External<T>> {
   return cached<External<T>>(
     cacheKey,
     ttlMs,
     async () => {
       try {
         const data = await fn();
-        return { ok: true, source, fetched_at: new Date().toISOString(), data };
+        const result = { ok: true as const, source, fetched_at: new Date().toISOString(), data };
+        if (keepCopy) saveCopy(cacheKey, result);
+        return result;
       } catch (error) {
+        const saved = keepCopy ? loadSaved<{ fetched_at: string; data: T }>(cacheKey) : null;
+        if (saved) return { ok: true, source, fetched_at: saved.fetched_at, data: saved.data, saved_copy: true };
         return { ok: false, source, note: `not checked: ${failure(error)}` };
       }
     },
-    (result) => result.ok,
+    (result) => result.ok && !result.saved_copy,
   );
 }
 
@@ -109,7 +121,7 @@ export function geocode(query: string, near?: LatLng): Promise<External<GeocodeR
       results.push({ name: String(item.display_name ?? item.name ?? q), lat, lng });
     }
     return results;
-  });
+  }, true);
 }
 
 // ---------------------------------------------------------------- places
@@ -154,6 +166,12 @@ function classify(tags: Record<string, string>, wanted: PlaceKind[]): PlaceKind 
   return wanted.find((kind) => match[kind]) ?? null;
 }
 
+export const OVERPASS_SERVERS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+];
+
 export type Place = { kind: PlaceKind; name: string | null; lat: number; lng: number; osm_id: string; distance_m: number };
 
 export function findPlaces(input: LatLng & { radius_m: number; kinds: PlaceKind[] }): Promise<External<Place[]>> {
@@ -165,11 +183,22 @@ export function findPlaces(input: LatLng & { radius_m: number; kinds: PlaceKind[
     const around = `(around:${radius},${r4(input.lat)},${r4(input.lng)})`;
     const parts = kinds.flatMap((kind) => PLACE_FILTERS[kind].map((f) => `nwr${f}${around};`));
     const query = `[out:json][timeout:7];(${parts.join("")});out center 40;`;
-    const body = (await getJson("https://overpass-api.de/api/interpreter", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ data: query }).toString(),
-    })) as { elements?: unknown };
+    // The main Overpass server is often busy, so try the backups in turn (4 s each).
+    let body: { elements?: unknown } | undefined;
+    let lastError: unknown;
+    for (const server of OVERPASS_SERVERS) {
+      try {
+        body = (await getJson(server, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ data: query }).toString(),
+        }, [], 4000)) as { elements?: unknown };
+        if (Array.isArray(body?.elements)) break;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (!body) throw lastError;
     if (!Array.isArray(body?.elements)) throw new NotChecked("unreadable response");
 
     const places: Place[] = [];
@@ -191,7 +220,7 @@ export function findPlaces(input: LatLng & { radius_m: number; kinds: PlaceKind[
       });
     }
     return places.sort((a, b) => a.distance_m - b.distance_m).slice(0, 15);
-  });
+  }, true);
 }
 
 // ---------------------------------------------------------------- weather
@@ -400,7 +429,7 @@ export function getRoute(input: { from: LatLng; to: LatLng; mode: RouteMode }): 
       minutes: Math.round(duration / 60),
       path,
     };
-  });
+  }, true);
 }
 
 // ---------------------------------------------------------------- log text
@@ -418,6 +447,10 @@ const LABELS: Record<string, string> = {
 export function describeExternal(r: External<unknown>): string {
   const label = LABELS[r.source] ?? "Data";
   if (!r.ok) return `${label} not checked: ${r.note.replace(/^not checked: /, "")}`;
+  if (r.saved_copy) {
+    const when = new Date(r.fetched_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: process.env.RALLY_TIMEZONE || "America/New_York" });
+    return `${describeExternal({ ...r, saved_copy: undefined })} (live service down; saved copy from ${when})`;
+  }
   const data = r.data as unknown;
   let detail = "";
   switch (r.source) {

@@ -124,3 +124,55 @@ test("limited() keeps running after a failed call", async () => {
   await assert.rejects(limited("router.project-osrm.org", async () => { throw new Error("x"); }));
   assert.equal(await limited("router.project-osrm.org", async () => 7), 7);
 });
+
+test("places: a busy main Overpass server falls through to a backup", async () => {
+  const { findPlaces, OVERPASS_SERVERS } = await import("./external");
+  const { resetCache } = await import("./cache");
+  resetCache();
+  const hosts: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL) => {
+    const u = String(url);
+    hosts.push(new URL(u).host);
+    if (u === OVERPASS_SERVERS[0]) return new Response("busy", { status: 502 });
+    return Response.json({ elements: [{ type: "node", id: 1, lat: 40.7201, lon: -73.9871, tags: { amenity: "social_facility", social_facility: "shelter", name: "Test Shelter" } }] });
+  }) as typeof fetch;
+  try {
+    const r = await findPlaces({ lat: 40.72, lng: -73.987, radius_m: 1000, kinds: ["shelter"] });
+    assert.ok(r.ok);
+    assert.equal(r.ok && r.data[0].name, "Test Shelter");
+    assert.deepEqual(hosts, ["overpass-api.de", "overpass.kumi.systems"]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("saved copies: a later outage returns the last good answer, clearly marked", async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  process.env.RALLY_SAVED_DATA = path.join(mkdtempSync(path.join(tmpdir(), "rally-")), "saved.json");
+  const { findPlaces, getWeather, describeExternal } = await import("./external");
+  const { resetCache } = await import("./cache");
+  const realFetch = globalThis.fetch;
+  try {
+    resetCache();
+    globalThis.fetch = (async () => Response.json({ elements: [{ type: "node", id: 2, lat: 40.58, lon: -73.81, tags: { amenity: "toilets" } }] })) as typeof fetch;
+    const live = await findPlaces({ lat: 40.5834, lng: -73.8159, radius_m: 2000, kinds: ["toilets"] });
+    assert.ok(live.ok && !live.saved_copy);
+
+    resetCache(); // new server process, all services down
+    globalThis.fetch = (async () => new Response("down", { status: 503 })) as typeof fetch;
+    const saved = await findPlaces({ lat: 40.5834, lng: -73.8159, radius_m: 2000, kinds: ["toilets"] });
+    assert.ok(saved.ok && saved.saved_copy);
+    assert.equal(saved.ok && saved.fetched_at, live.ok && live.fetched_at);
+    assert.match(describeExternal(saved), /live service down; saved copy from/);
+
+    // Weather never uses saved copies.
+    const weather = await getWeather({ lat: 40.58, lng: -73.81, start: "2026-12-06T14:00:00Z", end: "2026-12-06T17:00:00Z" });
+    assert.equal(weather.ok, false);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.RALLY_SAVED_DATA;
+  }
+});
