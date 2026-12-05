@@ -256,3 +256,41 @@ test("photo check is advisory and saved on the submission", async () => {
   const content = (ai.bodies[0].input[0] as { content: Array<{ type: string }> }).content;
   assert.ok(content.some((c) => c.type === "input_image"));
 });
+
+test("replan update: decliners aren't offered, and echoed use-by/proof lines aren't duplicated", async () => {
+  const store = new MockStore();
+  const draft = breadPlan(store, user(101));
+  const first = await runPlanner(SCENARIO.breadMission, store, { client: model([
+    () => answer(draft),
+    () => answer({ warnings: [], tasks: draft.tasks.map((t, i) => ({ task: i, assignees: t.assignees })) }),
+  ]) });
+  store.applyPlan(first.plan_version_id);
+  const drive = store.state.tasks.find((t) => t.mission_id === SCENARIO.breadMission && t.req_transport === "car")!;
+  store.state.assignments.find((a) => a.task_id === drive.id && a.user_id === user(101))!.status = "declined";
+
+  const echoed = {
+    title: drive.title, place: drive.place, lat: drive.lat, lng: drive.lng, starts_at: drive.starts_at, minutes: drive.minutes,
+    people_needed: 1, requires: { transport: "car", lifting: "light", certs: [] },
+    steps: drive.steps, // already contains "Use by …" and "Photo proof: …"
+    proof: "Crates at the shelter door", use_by: store.state.missions[0].ends_at,
+    assignees: [{ user_id: user(102), reason: "Has a car." }],
+  };
+  const ai = model([
+    () => call("find_candidates", {
+      title: drive.title, steps: [], lat: drive.lat, lng: drive.lng, starts_at: drive.starts_at, minutes: drive.minutes,
+      people_needed: 1, requires: { transport: "car", lifting: "light", certs: [] }, already_assigned_in_this_plan: [], task_id: drive.id,
+    }),
+    () => answer({ summary: "Noor drives.", warnings: [], changes: [{ op: "update", task_id: drive.id, task: echoed, why: "Sam declined." }] }),
+  ]);
+  const result = await runReplan(SCENARIO.breadMission, "Driver dropped out", store, { client: ai });
+  const shown = String(ai.bodies[1].input.find((i) => i.type === "function_call_output")?.output);
+  assert.doesNotMatch(shown, /Sam Rivera/);
+  assert.match(shown, /Noor Ali/);
+
+  const change = store.state.plan_versions.find((p) => p.id === result.plan_version_id)!.changes.changes[0];
+  assert.ok(change.op === "update");
+  const steps = change.op === "update" ? (change.fields.steps ?? drive.steps) : [];
+  assert.equal(steps.filter((s) => s.startsWith("Use by")).length, 1, steps.join(" | "));
+  assert.equal(steps.filter((s) => s.startsWith("Photo proof:")).length, 1);
+  assert.ok(steps.length <= 5);
+});

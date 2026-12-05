@@ -52,10 +52,13 @@ async function getJson(url: string, init: RequestInit = {}, okStatuses: number[]
     if (!response.ok && !okStatuses.includes(response.status)) {
       throw new NotChecked(`HTTP ${response.status}`);
     }
+    const text = await response.text();
     try {
-      return await response.json();
+      return JSON.parse(text);
     } catch {
-      throw new NotChecked("unreadable response");
+      // Show the start of the reply so a blocked network (login page, HTML error) is easy to spot.
+      const start = text.replace(/\s+/g, " ").trim().slice(0, 60);
+      throw new NotChecked(`unreadable response from ${host}${start ? `: "${start}"` : " (empty)"}`);
     }
   });
 }
@@ -198,7 +201,7 @@ export function findPlaces(input: LatLng & { radius_m: number; kinds: PlaceKind[
         lastError = error;
       }
     }
-    if (!body) throw lastError;
+    if (!body) throw lastError instanceof NotChecked ? new NotChecked(`all ${OVERPASS_SERVERS.length} servers failed; last: ${lastError.message}`) : lastError;
     if (!Array.isArray(body?.elements)) throw new NotChecked("unreadable response");
 
     const places: Place[] = [];

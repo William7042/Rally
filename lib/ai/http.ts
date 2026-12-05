@@ -12,6 +12,10 @@ export interface AiRequest { store: Store; userId: string; id: string }
 
 export const isMock = () => process.env.NEXT_PUBLIC_MOCK === "1";
 
+// Say UTF-8 explicitly: Windows PowerShell 5.1 otherwise misreads "·" and "°".
+const reply = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json; charset=utf-8" } });
+
 export function aiRoute(handler: (request: Request, auth: AiRequest) => Promise<unknown>) {
   return async (request: Request, context: Context): Promise<Response> => {
     try {
@@ -19,7 +23,7 @@ export function aiRoute(handler: (request: Request, auth: AiRequest) => Promise<
       const id = params?.id !== undefined ? z.uuid().parse(params.id) : "";
       if (isMock()) {
         const userId = request.headers.get("x-rally-mock-user") ?? DEMO_USER_ID;
-        return Response.json(await handler(request, { store: mockStore(), userId, id }));
+        return reply(await handler(request, { store: mockStore(), userId, id }));
       }
       const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
       if (!token) throw new AiError(401, "Sign in to continue.");
@@ -29,16 +33,16 @@ export function aiRoute(handler: (request: Request, auth: AiRequest) => Promise<
       const verifier = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
       const { data, error } = await verifier.auth.getUser(token);
       if (error || !data.user) throw new AiError(401, "Sign in to continue.");
-      return Response.json(await handler(request, { store: SupabaseStore.fromEnv(), userId: data.user.id, id }));
+      return reply(await handler(request, { store: SupabaseStore.fromEnv(), userId: data.user.id, id }));
     } catch (error) {
-      if (error instanceof AiError) return Response.json({ error: error.message }, { status: error.status });
+      if (error instanceof AiError) return reply({ error: error.message }, error.status);
       if (error instanceof z.ZodError) {
         const issue = error.issues[0];
         const field = issue.path.join(".");
-        return Response.json({ error: field ? `${field}: ${issue.message}` : issue.message }, { status: 400 });
+        return reply({ error: field ? `${field}: ${issue.message}` : issue.message }, 400);
       }
       console.error("[rally ai]", error);
-      return Response.json({ error: "The AI request could not be completed." }, { status: 500 });
+      return reply({ error: "The AI request could not be completed." }, 500);
     }
   };
 }
