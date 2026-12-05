@@ -176,3 +176,34 @@ test("saved copies: a later outage returns the last good answer, clearly marked"
     delete process.env.RALLY_SAVED_DATA;
   }
 });
+
+test("places: when every Overpass server sends an error page, Nominatim search is the backup", async () => {
+  const { findPlaces, describeExternal } = await import("./external");
+  const { resetCache } = await import("./cache");
+  resetCache();
+  const realFetch = globalThis.fetch;
+  const errorPage = '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"><html><body><p><strong style="color:#FF0000">Error</strong>: runtime error: open64: 0 Success /osm3s_osm_base Dispatcher_Client::request_read_and_idx::rate_limited. Please check /api/status for the quota of your IP address.</p></body></html>';
+  globalThis.fetch = (async (url: string | URL) => {
+    const u = new URL(String(url));
+    if (u.host !== "nominatim.openstreetmap.org") return new Response(errorPage, { status: 200 });
+    const q = u.searchParams.get("q");
+    if (q === "homeless shelter") return Response.json([
+      { lat: "40.7221", lon: "-73.9920", type: "social_facility", name: "Bowery Mission", osm_type: "way", osm_id: 9 },
+      { lat: "40.7210", lon: "-73.9880", type: "shelter", name: "Bus shelter", osm_type: "node", osm_id: 8 },
+    ]);
+    return Response.json([]);
+  }) as typeof fetch;
+  try {
+    const r = await findPlaces({ lat: 40.7205, lng: -73.9876, radius_m: 3000, kinds: ["shelter", "food_bank"] });
+    assert.ok(r.ok, r.ok ? "" : r.note);
+    assert.deepEqual(r.ok && r.data.map((p) => p.name), ["Bowery Mission"], "bus shelters are not homeless shelters");
+    assert.match(describeExternal(r), /found with Nominatim search instead/);
+
+    resetCache();
+    globalThis.fetch = (async () => new Response(errorPage, { status: 200 })) as typeof fetch;
+    const failed = await findPlaces({ lat: 1, lng: 1, radius_m: 1000, kinds: ["toilets"] });
+    assert.ok(!failed.ok && /rate_limited/.test(failed.note), failed.ok ? "" : failed.note);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

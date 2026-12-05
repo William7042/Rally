@@ -57,8 +57,10 @@ async function getJson(url: string, init: RequestInit = {}, okStatuses: number[]
       return JSON.parse(text);
     } catch {
       // Show the start of the reply so a blocked network (login page, HTML error) is easy to spot.
-      const start = text.replace(/\s+/g, " ").trim().slice(0, 60);
-      throw new NotChecked(`unreadable response from ${host}${start ? `: "${start}"` : " (empty)"}`);
+      // Overpass error pages carry the reason in "<strong>Error</strong>: …".
+      const plain = text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      const reason = plain.match(/Error\s*:\s*(.{1,120})/)?.[1] ?? plain.slice(0, 60);
+      throw new NotChecked(`unreadable response from ${host}${reason ? `: "${reason}"` : " (empty)"}`);
     }
   });
 }
@@ -169,13 +171,54 @@ function classify(tags: Record<string, string>, wanted: PlaceKind[]): PlaceKind 
   return wanted.find((kind) => match[kind]) ?? null;
 }
 
+const NOMINATIM_SEARCH: Partial<Record<PlaceKind, { q: string; types: string[]; name?: RegExp }>> = {
+  // amenity=shelter in OSM is a bus or weather shelter, so only social facilities named like a shelter count.
+  shelter: { q: "homeless shelter", types: ["social_facility"], name: /shelter|mission|refuge|housing|haven/i },
+  food_bank: { q: "food bank", types: ["food_bank", "social_facility"], name: /food|pantry|bank|kitchen/i },
+  community_centre: { q: "community centre", types: ["community_centre"] },
+  toilets: { q: "toilets", types: ["toilets"] },
+  parking: { q: "parking", types: ["parking"] },
+  recycling: { q: "recycling", types: ["recycling"] },
+  drinking_water: { q: "drinking water", types: ["drinking_water"] },
+  beach: { q: "beach", types: ["beach"] },
+  hospital: { q: "hospital", types: ["hospital"] },
+};
+
+async function nominatimPlaces(center: LatLng, kinds: PlaceKind[], radius: number): Promise<Place[] | null> {
+  const dLat = radius / 111_000;
+  const dLng = radius / (111_000 * Math.max(0.2, Math.cos((center.lat * Math.PI) / 180)));
+  const viewbox = [center.lng - dLng, center.lat + dLat, center.lng + dLng, center.lat - dLat].map(r4).join(",");
+  const places: Place[] = [];
+  let answered = false;
+  for (const kind of kinds.filter((k) => NOMINATIM_SEARCH[k]).slice(0, 4)) {
+    const spec = NOMINATIM_SEARCH[kind]!;
+    const params = new URLSearchParams({ q: spec.q, format: "jsonv2", limit: "8", viewbox, bounded: "1" });
+    const body = await getJson(`https://nominatim.openstreetmap.org/search?${params}`, {}, [], 4000).catch(() => null);
+    if (!Array.isArray(body)) continue;
+    answered = true;
+    for (const item of body as Record<string, unknown>[]) {
+      const lat = num(item.lat);
+      const lng = num(item.lon);
+      const type = String(item.type ?? "");
+      const name = typeof item.name === "string" && item.name ? item.name : null;
+      if (lat === null || lng === null || !spec.types.includes(type)) continue;
+      if (spec.name && !(name && spec.name.test(name))) continue;
+      const distance_m = Math.round(distanceM(center, { lat, lng }));
+      if (distance_m > radius) continue;
+      places.push({ kind, name, lat, lng, osm_id: `${item.osm_type ?? "osm"}/${item.osm_id ?? ""}`, distance_m, via: "Nominatim search" });
+    }
+  }
+  return answered ? places.sort((a, b) => a.distance_m - b.distance_m).slice(0, 15) : null;
+}
+
 export const OVERPASS_SERVERS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
 ];
 
-export type Place = { kind: PlaceKind; name: string | null; lat: number; lng: number; osm_id: string; distance_m: number };
+/** via is set when the backup search (Nominatim) found the place because every Overpass server failed. */
+export type Place = { kind: PlaceKind; name: string | null; lat: number; lng: number; osm_id: string; distance_m: number; via?: "Nominatim search" };
 
 export function findPlaces(input: LatLng & { radius_m: number; kinds: PlaceKind[] }): Promise<External<Place[]>> {
   const kinds = [...new Set(input.kinds)].filter((k) => k in PLACE_FILTERS).sort();
@@ -201,7 +244,14 @@ export function findPlaces(input: LatLng & { radius_m: number; kinds: PlaceKind[
         lastError = error;
       }
     }
-    if (!body) throw lastError instanceof NotChecked ? new NotChecked(`all ${OVERPASS_SERVERS.length} servers failed; last: ${lastError.message}`) : lastError;
+    if (!body) {
+      // Last resort: Nominatim's search, one kind at a time, inside the search circle.
+      const backup = await nominatimPlaces(input, kinds, radius).catch(() => null);
+      if (backup) return backup;
+      throw lastError instanceof NotChecked
+        ? new NotChecked(`all ${OVERPASS_SERVERS.length} map servers and the backup search failed; last: ${lastError.message}`)
+        : lastError;
+    }
     if (!Array.isArray(body?.elements)) throw new NotChecked("unreadable response");
 
     const places: Place[] = [];
@@ -469,6 +519,7 @@ export function describeExternal(r: External<unknown>): string {
       detail = list.length
         ? `found ${[...counts].map(([k, n]) => `${n} ${k.replaceAll("_", " ")}`).join(", ")}`
         : "nothing found nearby";
+      if (list.some((p) => p.via)) detail += " (map servers busy; found with Nominatim search instead)";
       break;
     }
     case SOURCES.weather:
