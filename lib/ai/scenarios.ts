@@ -11,6 +11,8 @@ export const SCENARIO = {
   beachGroup: id(2),
   breadMission: id(11),
   beachMission: id(12),
+  reliefGroup: id(3),
+  reliefMission: id(13),
 } as const;
 
 const hour = 3_600_000;
@@ -64,6 +66,22 @@ export function buildScenarios(now = Date.now()): MockState {
   })), window(beachStart - hour, beachEnd));
   beach[0].name = "Simulated · Casey King (organizer)";
 
+  // Red Hook flood-relief supply hub (simulated people; the hub is a staging site, not a flood zone).
+  const reliefStart = nextHour + 2 * hour;
+  const reliefEnd = reliefStart + 4 * hour;
+  const relief = members(300, [
+    { name: "Rosa Diaz (organizer)", skills: ["Coordination"], transport: "car", languages: ["English", "Spanish"] },
+    { name: "Malik Johnson", skills: ["Driving", "Logistics"], transport: "truck", lifting: "heavy" },
+    { name: "Ana Torres", skills: ["Driving"], transport: "car", languages: ["English", "Spanish"] },
+    { name: "Wei Zhang", skills: ["Inventory", "Sorting"], languages: ["English", "Mandarin"] },
+    { name: "Grace Kim", skills: ["First aid"], certs: ["First aid"], lifting: "light" },
+    { name: "Omar Haddad", skills: ["Lifting", "Setup"], lifting: "heavy", languages: ["English", "Arabic"] },
+    { name: "Bea Lopez", skills: ["Check-in"], lifting: "none", mobility: ["Seated tasks"], languages: ["English", "Spanish"] },
+    { name: "Theo Grant", skills: ["Sorting"], age_band: "minor", lifting: "light" },
+    { name: "Priya Nair", skills: ["Packing", "Sorting"], transport: "bike" },
+    { name: "Sam Okafor", skills: ["Driving", "Delivery"], transport: "car", lifting: "heavy" },
+  ], window(reliefStart - hour, reliefEnd));
+
   const mission = (missionId: UUID, groupId: UUID, over: Partial<Mission>): Mission => ({
     id: missionId, group_id: groupId, type: "custom", goal: "", lat: 0, lng: 0, starts_at: "", ends_at: "",
     status: "draft", summary: "", why_time: "", supplies: [], risks: [], created_at: iso(now), ...over,
@@ -88,9 +106,14 @@ export function buildScenarios(now = Date.now()): MockState {
         type: "cleanup", goal: "Clean the beach with 15 people",
         lat: 40.5834, lng: -73.8159, starts_at: iso(beachStart), ends_at: iso(beachEnd),
       }),
+      mission(SCENARIO.reliefMission, SCENARIO.reliefGroup, {
+        type: "relief",
+        goal: "Run a supply hub at the Red Hook community center after the flood and deliver supply kits to partner sites",
+        lat: 40.6763, lng: -74.0106, starts_at: iso(reliefStart), ends_at: iso(reliefEnd),
+      }),
       ...structuredClone(demo.missions),
     ],
-    members: new Map([[SCENARIO.breadGroup, bread], [SCENARIO.beachGroup, beach], ...fixtureMembers]),
+    members: new Map([[SCENARIO.breadGroup, bread], [SCENARIO.beachGroup, beach], [SCENARIO.reliefGroup, relief], ...fixtureMembers]),
     tasks: structuredClone(demo.tasks),
     assignments: structuredClone(demo.assignments),
     reports: [],

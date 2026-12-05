@@ -294,3 +294,36 @@ test("replan update: decliners aren't offered, and echoed use-by/proof lines are
   assert.equal(steps.filter((s) => s.startsWith("Photo proof:")).length, 1);
   assert.ok(steps.length <= 5);
 });
+
+test("relief: disaster data is gathered, and a SIMULATED warning drives a labeled safety replan", async () => {
+  const store = new MockStore();
+  const m = store.state.missions.find((x) => x.id === SCENARIO.reliefMission)!;
+  const base = { place: "Red Hook community center", lat: m.lat, lng: m.lng, proof: "", use_by: "", assignees: [] as { user_id: string; reason: string }[], requires: { transport: "none" as const, lifting: "light" as const, certs: [] as string[] } };
+  const plan: PlanOut = {
+    summary: "Staff the supply hub and deliver kits to partner sites.", why_this_time: "FEMA and NASA data not checked.", supplies: ["Kits"], risks: [], warnings: [],
+    tasks: [
+      { ...base, title: "Sort donations at the hub", starts_at: m.starts_at, minutes: 120, people_needed: 3, steps: ["Sort by type"] },
+      { ...base, title: "Hand out kits at the waterfront pier", place: "Red Hook waterfront", lat: m.lat - 0.002, starts_at: m.starts_at, minutes: 120, people_needed: 2, steps: ["Set up a table"] },
+    ],
+  };
+  await runPlanner(SCENARIO.reliefMission, store, { client: model([() => answer(plan), () => answer({ tasks: [], warnings: [] })]) });
+  const log = store.state.agent_log.filter((l) => l.mission_id === SCENARIO.reliefMission).map((l) => l.tool);
+  assert.ok(log.includes("get_disaster_declarations") && log.includes("get_natural_events"));
+  store.applyPlan(store.state.plan_versions.at(-1)!.id);
+
+  const pier = store.state.tasks.find((t) => t.title.includes("waterfront"))!;
+  const ai = model([(body) => {
+    const input = JSON.parse((body.input[0] as { content: string }).content) as { reason: string; affected: { task_id: string }[] };
+    assert.match(input.reason, /SIMULATED flood warning/);
+    assert.ok(input.affected.some((a) => a.task_id === pier.id), "a warning makes every live task reviewable");
+    return answer({ summary: "Simulated warning: moved kit handout from the pier to the hub.", warnings: [], changes: [{
+      op: "update", task_id: pier.id, why: "Simulated flood warning for the waterfront.",
+      task: { ...base, title: "Hand out kits inside the hub", lat: m.lat, lng: m.lng, starts_at: pier.starts_at, minutes: pier.minutes, people_needed: 2,
+        steps: ["Set up a table inside", "Stay away from the waterfront (Simulated warning)"], assignees: [] },
+    }] });
+  }]);
+  const res = await runReplan(SCENARIO.reliefMission, "SIMULATED flood warning (drill, not a real alert): coastal flooding along the Red Hook waterfront", store, { client: ai });
+  const change = store.state.plan_versions.find((p) => p.id === res.plan_version_id)!.changes.changes[0];
+  assert.ok(change.op === "update" && change.fields.title === "Hand out kits inside the hub" && change.fields.lat === m.lat);
+  assert.equal(change.op === "update" && change.fields.assignees?.length, 2, "the people on it stay");
+});

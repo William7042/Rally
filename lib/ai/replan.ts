@@ -175,6 +175,7 @@ export async function runReplan(missionId: UUID, reason: string, store: Store, o
 
 - Only change the affected tasks listed. Never change verified tasks. Leave everything else alone.
 - For a dropout, use op "reassign" with task_id and task: null, OR op "update" with the full corrected task. Find replacements with find_candidates, passing the task's task_id (people who declined are left out for you) and give each new person a one-line "why you" reason.
+- If the reason is a warning or hazard (real or marked SIMULATED), move or cancel tasks in the affected area, add a safety step where people stay, and say what changed in "why". Keep the word "Simulated" for drills.
 - Use "cancel" only when a task can't be done safely. Use "add" (task_id "") only when a new task is truly needed.
 - People who already accepted stay on their task.
 - Keep each task's existing steps unless the change requires new ones; at most 5 steps including proof.
@@ -191,7 +192,7 @@ export async function runReplan(missionId: UUID, reason: string, store: Store, o
             alerts: alerts.ok ? alerts.data : alerts.note,
           },
         }),
-        tools: missionTools(ctx).filter((t) => ["find_candidates", "geocode", "find_places", "get_route", "get_weather"].includes(t.name)),
+        tools: missionTools(ctx).filter((t) => ["find_candidates", "geocode", "find_places", "get_route", "get_weather", "get_disaster_context"].includes(t.name)),
         schema: replanOut,
         validate: (o) => validateReplan(o, ctx, affected),
         client: options.client,

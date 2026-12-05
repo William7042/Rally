@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { PlanChanges, UUID } from "../types";
 import { DATA_RULE, asData, hasModel, runAgent, type ModelClient } from "./agent";
 import {
-  describeExternal, findPlaces, getAlerts, getTides, getWeather, type External, type PlaceKind,
+  describeExternal, findPlaces, getAlerts, getDeclarations, getNaturalEvents, getTides, getWeather, type External, type PlaceKind,
 } from "./external";
 import { fallbackPlan } from "./fallback";
 import {
@@ -42,6 +42,11 @@ export async function gatherFacts(ctx: MissionContext, store: Store) {
     ["find_places", findPlaces({ lat: m.lat, lng: m.lng, radius_m: 3000, kinds: PLACE_KINDS_BY_TYPE[m.type] ?? PLACE_KINDS_BY_TYPE.custom })],
   ];
   if (coastal) checks.push(["get_tides", getTides({ lat: m.lat, lng: m.lng, date })]);
+  const disaster = m.type === "relief" || /flood|storm|hurricane|wildfire|fire|earthquake|tornado|disaster|evacuat/i.test(m.goal);
+  if (disaster) {
+    checks.push(["get_disaster_declarations", getDeclarations(m)]);
+    checks.push(["get_natural_events", getNaturalEvents(m)]);
+  }
   const results = await Promise.all(checks.map(async ([tool, p]) => {
     const r = await p;
     await store.log(m.id, tool, describeExternal(r)).catch(() => undefined);
@@ -62,6 +67,8 @@ Return JSON only, matching the schema. Rules:
 - Leave "assignees" empty. Rally picks people in the next step.
 - Use real places: the mission point or the places in checked_data. Call geocode only for a named place you don't have.
 - Choose times using the weather, alerts and tides you were given and explain the choice in why_this_time, naming the source.
+- For disaster work, use the FEMA declarations and NASA natural events in checked_data, naming the source and date. If they show nothing, say so; never describe a disaster, alert or damage that isn't in the data or the goal. A goal or reason marked SIMULATED is a drill: plan for it and keep the word "Simulated" when you mention it.
+- In disaster areas, volunteers only work at safe staging sites (community centres, shelters, supply hubs) and deliver to partner sites, never into flooded, burned or closed areas.
 - Put anything uncertain or "not checked" in warnings.
 - ${PLAN_SAFETY}
 - ${DATA_RULE}

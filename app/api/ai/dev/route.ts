@@ -6,10 +6,11 @@ import { aiRoute, body, isMock } from "@/lib/ai/http";
 import { gatherFacts } from "@/lib/ai/planner";
 import { savedCount } from "@/lib/ai/saved";
 import { SCENARIO } from "@/lib/ai/scenarios";
+import { runReplan } from "@/lib/ai/replan";
 import { AiError, MockStore, mockStore } from "@/lib/ai/store";
 
 const schema = z.object({
-  action: z.enum(["state", "approve", "dropout", "warm", "reset"]),
+  action: z.enum(["state", "approve", "dropout", "warm", "reset", "alert"]),
   mission_id: z.uuid().default(SCENARIO.breadMission),
   plan_version_id: z.uuid().optional(),
   user_id: z.uuid().optional(),
@@ -49,10 +50,16 @@ export const POST = aiRoute(async (request) => {
       const task = tasks.find((t) => t.id === pick.task_id)!;
       return { ok: true, message: `${name(pick.user_id)} tapped "Can't do it" on "${task.title}". Now run the replanner.`, task_id: task.id, user_id: pick.user_id };
     }
+    case "alert": {
+      // A drill, clearly labeled: the replanner treats it as a hazard but must keep the word "Simulated".
+      const reason = "SIMULATED flood warning (drill, not a real alert): coastal flooding expected along the Red Hook waterfront for the next 3 hours. Keep volunteers away from the waterfront.";
+      const result = await runReplan(input.mission_id, reason, store);
+      return { ok: true, message: "Sent a SIMULATED flood warning to the replanner. Approve the result to apply it.", ...result };
+    }
     case "warm": {
       const ctx = await store.missionContext(input.mission_id);
       const facts = await gatherFacts(ctx, store);
-      return { ok: true, saved_lookups: savedCount(), checked: Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, "data" in v ? "ok" : v.result])) };
+      return { ok: true, saved_lookups: savedCount(), checked: Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, "data" in v ? "ok" : v.result])), log: s.agent_log.filter((l) => l.mission_id === input.mission_id).slice(-Object.keys(facts).length).map((l) => `${l.tool}: ${l.summary}`) };
     }
     case "state": {
       const tasks = s.tasks.filter((t) => t.mission_id === input.mission_id);
