@@ -7,7 +7,7 @@ import {
 } from "./external";
 import { fallbackPlan } from "./fallback";
 import {
-  MAX_STEPS, MAX_TASKS, PLAN_SAFETY, cloneBusy, repairTask, reserve, shape, taskErrors, taskOut, toPlanTask, type TaskOut,
+  MAX_STEPS, MAX_TASKS, PLAN_SAFETY, TIME_RULE, localTime, cloneBusy, repairTask, reserve, shape, taskErrors, taskOut, toPlanTask, type TaskOut,
 } from "./plan";
 import type { MissionContext, Store } from "./store";
 import { candidatesFor, missionTools } from "./tools";
@@ -69,6 +69,7 @@ Return JSON only, matching the schema. Rules:
 - Choose times using the weather, alerts and tides you were given and explain the choice in why_this_time, naming the source.
 - For disaster work, use the FEMA declarations and NASA natural events in checked_data, naming the source and date. If they show nothing, say so; never describe a disaster, alert or damage that isn't in the data or the goal. A goal or reason marked SIMULATED is a drill: plan for it and keep the word "Simulated" when you mention it.
 - In disaster areas, volunteers only work at safe staging sites (community centres, shelters, supply hubs) and deliver to partner sites, never into flooded, burned or closed areas.
+- ${TIME_RULE()}
 - Put anything uncertain or "not checked" in warnings.
 - ${PLAN_SAFETY}
 - ${DATA_RULE}
@@ -79,6 +80,7 @@ export function teamInstructions() {
   return `You are Rally's team picker. For each task, choose who does it from that task's candidates only. Candidates already passed every hard rule; a higher score is a better fit.
 - Pick exactly people_needed people when there are enough candidates; otherwise pick everyone available and say so in warnings.
 - Don't put the same person on two tasks that overlap in time, and spread work fairly.
+- ${TIME_RULE()}
 - Write a one-line "why you" reason for each person that names a real fact from their candidate entry (skill, vehicle, distance, language). Keep it under 15 words.
 - ${DATA_RULE}`;
 }
@@ -114,6 +116,7 @@ export function planInput(ctx: MissionContext, facts: Record<string, unknown>) {
     mission: {
       type: ctx.mission.type, lat: ctx.mission.lat, lng: ctx.mission.lng,
       starts_at: ctx.mission.starts_at, ends_at: ctx.mission.ends_at,
+      local_window: `${localTime(ctx.mission.starts_at)} to ${localTime(ctx.mission.ends_at)}`,
     },
     team: teamSummary(ctx),
     checked_data: facts,

@@ -150,7 +150,14 @@ export function repairTask(
   return warnings;
 }
 
-const zone = () => process.env.RALLY_TIMEZONE || "America/New_York";
+export const zone = () => process.env.RALLY_TIMEZONE || "America/New_York";
+
+/** e.g. "Sat 6:00 PM" in the demo's time zone, for anything people will read. */
+export const localTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: zone() });
+
+export const TIME_RULE = () =>
+  `Write every time people will read in local time (${zone()}), like "6:30 PM". Never write UTC or ISO times in summary, why_this_time, steps, warnings, reasons or notes. ISO times are only for the starts_at and use_by fields.`;
 export const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone() });
 
