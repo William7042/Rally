@@ -1,0 +1,102 @@
+// Simulated data for mock mode and tests. Every name is labeled "Simulated".
+// Times are relative to now so a mock demo always has a mission in the future.
+import type { Mission, UUID } from "../types";
+import { demo } from "../data/fixtures";
+import type { Member } from "./rules";
+import type { MockState } from "./store";
+
+const id = (n: number) => `9a000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+export const SCENARIO = {
+  breadGroup: id(1),
+  beachGroup: id(2),
+  breadMission: id(11),
+  beachMission: id(12),
+} as const;
+
+const hour = 3_600_000;
+const iso = (t: number) => new Date(t).toISOString();
+const window = (start: number, end: number) => JSON.stringify([{ starts_at: iso(start), ends_at: iso(end) }]);
+
+type Seed = Partial<Member> & Pick<Member, "name">;
+
+function members(prefix: number, seeds: Seed[], availability: string): Member[] {
+  return seeds.map((s, i) => ({
+    user_id: id(prefix + i),
+    role: i === 0 ? "organizer" : "member",
+    skills: [], certs: [], transport: "none", lifting: "light", mobility: [], languages: ["English"],
+    interests: [], age_band: "adult", radius_km: 10, notes: "", availability,
+    ...s,
+    name: `Simulated · ${s.name}`,
+  }));
+}
+
+export function buildScenarios(now = Date.now()): MockState {
+  const nextHour = Math.ceil(now / hour) * hour;
+  const breadStart = nextHour + hour;
+  const breadEnd = breadStart + 3 * hour;
+  const beachStart = nextHour + 18 * hour;
+  const beachEnd = beachStart + 3 * hour;
+
+  // Lower East Side bakery → shelter run (all simulated people).
+  const bread = members(100, [
+    { name: "Dana Ortiz (organizer)", skills: ["Coordination"], transport: "car" },
+    { name: "Sam Rivera", skills: ["Driving", "Delivery"], transport: "truck", lifting: "heavy", languages: ["English", "Spanish"] },
+    { name: "Noor Ali", skills: ["Packing", "Driving"], certs: ["Food handling"], transport: "car", languages: ["English", "Arabic"], interests: ["Cooking"] },
+    { name: "Morgan Reed", skills: ["Inventory"], transport: "none", lifting: "none", mobility: ["Seated tasks"] },
+    { name: "Jules Park", skills: ["Photography"], transport: "bike", lifting: "none", age_band: "minor", notes: "Nervous around dogs" },
+    { name: "Eli Foster", skills: ["Sorting", "Packing"], lifting: "heavy", interests: ["Food share"] },
+    { name: "Priya Shah", skills: ["Driving"], transport: "car", certs: ["Food handling"], radius_km: 6 },
+    { name: "Leo Grant", skills: ["Cooking"], certs: ["Food handling"], transport: "bike", languages: ["English", "French"] },
+  ], window(breadStart - hour, breadEnd + hour));
+
+  // Rockaway Beach cleanup with 18 simulated members, mixed abilities.
+  const roles = ["Waste sorting", "First aid", "Photography", "Setup", "Lifting", "Coordination"];
+  const beach = members(200, Array.from({ length: 18 }, (_, i): Seed => ({
+    name: `Beach volunteer ${i + 1}`,
+    skills: [roles[i % roles.length]],
+    certs: i % 6 === 1 ? ["First aid"] : [],
+    transport: i % 5 === 0 ? "car" : i % 3 === 0 ? "bike" : "none",
+    lifting: i % 4 === 0 ? "heavy" : i % 7 === 3 ? "none" : "light",
+    age_band: i === 9 || i === 15 ? "minor" : "adult",
+    interests: i % 2 ? ["Marine life"] : ["Outdoors"],
+    languages: i % 4 === 2 ? ["English", "Spanish"] : ["English"],
+    radius_km: 25,
+  })), window(beachStart - hour, beachEnd));
+  beach[0].name = "Simulated · Casey King (organizer)";
+
+  const mission = (missionId: UUID, groupId: UUID, over: Partial<Mission>): Mission => ({
+    id: missionId, group_id: groupId, type: "custom", goal: "", lat: 0, lng: 0, starts_at: "", ends_at: "",
+    status: "draft", summary: "", why_time: "", supplies: [], risks: [], created_at: iso(now), ...over,
+  });
+
+  const fixtureMembers = new Map<UUID, Member[]>();
+  for (const m of demo.memberships) {
+    const p = demo.profiles.find((x) => x.user_id === m.user_id)!;
+    const list = fixtureMembers.get(m.group_id) ?? [];
+    // Fixture availability is free text; the database needs time windows, so mock mode treats it as always free.
+    list.push({ ...p, role: m.role, availability: "" });
+    fixtureMembers.set(m.group_id, list);
+  }
+
+  return {
+    missions: [
+      mission(SCENARIO.breadMission, SCENARIO.breadGroup, {
+        type: "food", goal: "Move today's surplus bread to the shelter by 6",
+        lat: 40.7205, lng: -73.9876, starts_at: iso(breadStart), ends_at: iso(breadEnd),
+      }),
+      mission(SCENARIO.beachMission, SCENARIO.beachGroup, {
+        type: "cleanup", goal: "Clean the beach with 15 people",
+        lat: 40.5834, lng: -73.8159, starts_at: iso(beachStart), ends_at: iso(beachEnd),
+      }),
+      ...structuredClone(demo.missions),
+    ],
+    members: new Map([[SCENARIO.breadGroup, bread], [SCENARIO.beachGroup, beach], ...fixtureMembers]),
+    tasks: structuredClone(demo.tasks),
+    assignments: structuredClone(demo.assignments),
+    reports: [],
+    locations: structuredClone(demo.locations),
+    submissions: structuredClone(demo.submissions),
+    plan_versions: structuredClone(demo.plan_versions),
+    agent_log: [],
+  };
+}
