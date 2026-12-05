@@ -7,6 +7,7 @@ import {
   type External, type PlaceKind, type RouteMode,
 } from "./external";
 import { freshLocations, hardFailures, rankCandidates, type Member, type RuleContext, type TaskShape } from "./rules";
+import { localTime } from "./plan";
 import type { MissionContext } from "./store";
 
 const latLng = { lat: num("Latitude"), lng: num("Longitude") };
@@ -174,7 +175,7 @@ export function missionState(ctx: MissionContext) {
     },
     tasks: ctx.tasks.map((t) => ({
       task_id: t.id, title: t.title, status: t.status, place: t.place, lat: t.lat, lng: t.lng,
-      starts_at: t.starts_at, minutes: t.minutes, people_needed: t.people_needed,
+      starts_at: t.starts_at, starts_local: localTime(t.starts_at), minutes: t.minutes, people_needed: t.people_needed,
       requires: { transport: t.req_transport, lifting: t.req_lifting, certs: t.req_certs },
       steps: t.steps,
       assignees: ctx.assignments.filter((a) => a.task_id === t.id).map((a) => ({

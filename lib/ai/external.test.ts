@@ -253,3 +253,22 @@ test("disasters: FEMA declarations for the county and NASA events nearby, parsed
     globalThis.fetch = realFetch;
   }
 });
+
+test("places: at most 4 of each kind, so shelters aren't crowded out by fountains", async () => {
+  const { findPlaces } = await import("./external");
+  const { resetCache } = await import("./cache");
+  resetCache();
+  const realFetch = globalThis.fetch;
+  const fountains = Array.from({ length: 20 }, (_, i) => ({ type: "node", id: i, lat: 40.6763 + i * 0.0001, lon: -74.0106, tags: { amenity: "drinking_water" } }));
+  const centre = { type: "node", id: 99, lat: 40.69, lon: -74.0106, tags: { amenity: "community_centre", name: "Red Hook Center" } };
+  globalThis.fetch = (async () => Response.json({ elements: [...fountains, centre] })) as typeof fetch;
+  try {
+    const r = await findPlaces({ lat: 40.6763, lng: -74.0106, radius_m: 3000, kinds: ["drinking_water", "community_centre"] });
+    assert.ok(r.ok);
+    const kinds = r.ok ? r.data.map((p) => p.kind) : [];
+    assert.equal(kinds.filter((k) => k === "drinking_water").length, 4);
+    assert.ok(kinds.includes("community_centre"));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

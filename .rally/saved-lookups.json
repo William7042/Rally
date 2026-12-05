@@ -142,5 +142,130 @@
     "via": "Nominatim search"
    }
   ]
+ },
+ "places:40.6763,-74.0106:3000:community_centre,drinking_water,hospital,shelter": {
+  "fetched_at": "2026-12-05T20:02:20.258Z",
+  "data": [
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6724516,
+    "lng": -74.0060655,
+    "osm_id": "node/6680718954",
+    "distance_m": 574
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6784896,
+    "lng": -74.0176941,
+    "osm_id": "node/5918318201",
+    "distance_m": 646
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6802186,
+    "lng": -74.0028999,
+    "osm_id": "node/6672764868",
+    "distance_m": 782
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6714422,
+    "lng": -74.0026874,
+    "osm_id": "node/6680718958",
+    "distance_m": 859
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6811841,
+    "lng": -73.9954415,
+    "osm_id": "node/6446598624",
+    "distance_m": 1389
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6809865,
+    "lng": -73.9948625,
+    "osm_id": "node/5201880828",
+    "distance_m": 1426
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.670589,
+    "lng": -73.9939137,
+    "osm_id": "node/8199764520",
+    "distance_m": 1544
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.685946,
+    "lng": -74.0245314,
+    "osm_id": "node/9606445827",
+    "distance_m": 1591
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6750485,
+    "lng": -73.9902128,
+    "osm_id": "node/7251949260",
+    "distance_m": 1725
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.674771,
+    "lng": -73.9893809,
+    "osm_id": "node/7251949257",
+    "distance_m": 1798
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6880821,
+    "lng": -73.9958636,
+    "osm_id": "node/6372786028",
+    "distance_m": 1806
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6922365,
+    "lng": -74.0017482,
+    "osm_id": "node/7951285737",
+    "distance_m": 1923
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6923365,
+    "lng": -74.0011676,
+    "osm_id": "node/9426304529",
+    "distance_m": 1953
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6917233,
+    "lng": -73.9986967,
+    "osm_id": "node/5816274242",
+    "distance_m": 1987
+   },
+   {
+    "kind": "drinking_water",
+    "name": null,
+    "lat": 40.6921557,
+    "lng": -73.9989082,
+    "osm_id": "node/5651591339",
+    "distance_m": 2020
+   }
+  ]
  }
 }
