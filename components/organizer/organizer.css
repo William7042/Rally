@@ -44,13 +44,14 @@
 
 .organizer button.bg-accent,
 .organizer button[aria-pressed="true"] {
-  background: #deef9b;
-  color: #193a2b;
+  background: #22213b;
+  color: white;
   border-radius: 10px;
 }
 
-.organizer button.bg-accent:hover:enabled {
-  background: #d4e88a;
+.organizer button.bg-accent:hover:enabled,
+.organizer button[aria-pressed="true"]:hover:enabled {
+  background: #343652;
 }
 
 .organizer span.inline-flex.rounded-full {
@@ -86,7 +87,7 @@
 
 .org-row[data-selected="true"] {
   background: white;
-  box-shadow: inset 4px 0 0 #245d48;
+  box-shadow: inset 4px 0 0 #22213b;
 }
 
 .org-code {
