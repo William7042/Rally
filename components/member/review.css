@@ -1,0 +1,917 @@
+/* Volunteer field guide */
+.rallyhome,
+.joinpage {
+  max-width: 1160px;
+  margin: auto;
+  padding: 22px clamp(16px, 4vw, 64px);
+  color: #173f35;
+}
+.rallyhome header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #b8c5b7;
+  padding: 0 0 16px;
+}
+.rallyhome header a,
+.homeother,
+.siteitem a {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.homecover {
+  margin: 28px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #103d35;
+  color: #faf5dd;
+  border-radius: 24px;
+  overflow: hidden;
+}
+.homecover > div {
+  padding: clamp(30px, 5vw, 72px);
+}
+.homecover h1,
+.joinpage h1 {
+  font-family: Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -0.068em;
+  line-height: 0.98;
+  font-size: clamp(54px, 7vw, 100px);
+  margin: 20px 0;
+}
+.homecover p:not(.kicker) {
+  max-width: 34ch;
+  color: #d9e6cb;
+  line-height: 1.5;
+}
+.homecover figure {
+  position: relative;
+  min-height: 250px;
+}
+.homecover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.homecover figcaption {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  background: #183a31;
+  color: white;
+  padding: 6px 12px;
+  border-radius: 24px;
+  font-size: 12px;
+}
+.homeprimary,
+.homeother {
+  display: inline-block;
+  margin: 24px 12px 0 0;
+}
+.homeprimary {
+  background: #deef9b;
+  color: #193a2b;
+  font-weight: 750;
+  padding: 13px 20px;
+  border-radius: 10px;
+}
+.demolink {
+  display: flex;
+  justify-content: space-between;
+  padding: 16px;
+  border: 1px solid #c0cdbb;
+  border-radius: 14px;
+}
+.joinpage {
+  max-width: 560px;
+}
+.joinpage section {
+  margin-top: 32px;
+  background: white;
+  border: 1px solid #c9d3c3;
+  padding: 28px;
+  border-radius: 22px;
+}
+.joinpage h1 {
+  font-size: 48px;
+}
+.joinpage form,
+.joinpage label {
+  display: grid;
+  gap: 8px;
+}
+.joinpage form {
+  margin-top: 20px;
+  gap: 16px;
+}
+.joinpage input {
+  border: 1px solid #a8b9a9;
+  padding: 10px;
+  border-radius: 8px;
+}
+.desk {
+  background: #f6f4ec;
+}
+.mast {
+  color: #194337;
+}
+.mast b {
+  border: 1px solid #aebfb0;
+  padding: 4px 12px;
+  border-radius: 22px;
+}
+.desk h1,
+.phone h1,
+.operations h3,
+.taskcard h2 {
+  font-family: Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -0.052em;
+}
+.desk h1 {
+  font-size: clamp(36px, 3vw, 54px);
+}
+.stagegrid aside,
+.command {
+  box-shadow: 0 5px 20px #18382c10;
+}
+.stagegrid aside > h2,
+.commandhead {
+  background: #193a33;
+  color: #f2f4de;
+}
+.commandhead .quiet {
+  color: #e2efb0;
+}
+.operations {
+  padding: 20px;
+}
+.phone {
+  background: #f6f5ee;
+  min-height: 100vh;
+  padding: 0 14px 24px;
+}
+.phone header {
+  margin: 0 -14px 18px;
+  padding: 10px 15px;
+  background: #e9efdf;
+  border-bottom: 1px solid #cbd8c4;
+}
+.phone h1 {
+  font-size: 44px;
+}
+.phone .sub {
+  color: #435c51;
+}
+.panelnav {
+  display: flex;
+  background: #e4e8dc;
+  padding: 4px;
+  border-radius: 12px;
+  margin-top: 14px;
+}
+.panelnav button {
+  flex: 1;
+  min-height: 42px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #3d564a;
+}
+.panelnav [aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 5px #152c2724;
+  color: #173e33;
+}
+.taskcard {
+  border-top: 4px solid #61816a;
+  box-shadow: 0 3px 10px #163c2710;
+}
+.taskcard h2 {
+  font-size: 29px;
+  margin: 12px 0;
+}
+.taskcard dd {
+  font-weight: 620;
+}
+.taskdetails,
+.fieldmap {
+  margin-top: 14px;
+}
+.taskdetails summary,
+.help summary,
+.quiet,
+.controls button {
+  min-height: 42px;
+  align-content: center;
+}
+.taskdetails summary {
+  font-weight: 680;
+  color: #345445;
+  border-block: 1px solid #dbe4d6;
+  font-size: 13px;
+}
+.taskcard .reason {
+  padding: 10px 12px;
+  background: #f1f5e7;
+  border-radius: 4px;
+}
+.phone button.bg-accent,
+.operations button.bg-accent {
+  background: #214e40;
+  border-radius: 9px;
+}
+.sharing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.checkin,
+.fieldmap {
+  padding: 14px;
+  border-radius: 13px;
+  background: white;
+  border: 1px solid #c4d0be;
+}
+.checkin {
+  margin-top: 12px;
+  background: #fff0d3;
+}
+.fieldmap .hint {
+  margin-top: 8px;
+}
+.siteitem {
+  padding: 10px 0;
+  border-bottom: 1px solid #d5ded1;
+  font-size: 13px;
+}
+.miniAtlas {
+  position: relative;
+  height: 145px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(
+      69deg,
+      transparent 0 40px,
+      #617d70 41px 44px,
+      transparent 45px 69px
+    ),
+    repeating-linear-gradient(-18deg, #25493e 0 26px, #496c5c 27px 30px);
+}
+.miniAtlas:before {
+  content: "";
+  position: absolute;
+  width: 62%;
+  top: 52%;
+  left: 20%;
+  border-top: 3px dashed #e1ee96;
+  transform: rotate(-20deg);
+}
+.miniAtlas span,
+.mapplace {
+  position: absolute;
+  background: #173b31;
+  color: #faffdb;
+  padding: 4px 7px;
+  border-radius: 6px;
+  font: 600 11px system-ui;
+}
+.miniAtlas span:first-child {
+  left: 5%;
+  top: 63%;
+}
+.miniAtlas span:last-child {
+  right: 4%;
+  top: 23%;
+}
+.mapplace {
+  font-size: 10px;
+}
+.bakery {
+  left: 14%;
+  top: 75%;
+}
+.pantry {
+  left: 66%;
+  top: 18%;
+}
+.pingbar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  background: #e8efdf;
+  padding: 7px 16px;
+  font-size: 12px;
+}
+.pingbar strong {
+  margin-right: auto;
+}
+.pingbar button {
+  background: #fff;
+  border: 1px solid #adbea8;
+  min-height: 38px;
+  border-radius: 8px;
+  padding: 4px 9px;
+}
+.taskcard .quiet {
+  min-height: 40px;
+}
+.empty {
+  background: linear-gradient(135deg, #e1edc9, #f5f7e9);
+  padding: 20px 15px;
+}
+.empty strong {
+  font:
+    500 24px/1.2 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+@media (max-width: 650px) {
+  .homecover {
+    grid-template-columns: 1fr;
+  }
+  .homecover figure {
+    height: 240px;
+  }
+  .rallyhome header a {
+    font-size: 13px;
+  }
+  .homecover h1 br {
+    display: none;
+  }
+}
+.simpledesk {
+  max-width: 1520px;
+  min-height: 100vh;
+  padding-bottom: 24px;
+  background: #f7f6f1;
+}
+.simpledesk .mast {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  padding: 14px 0;
+}
+.mast nav {
+  display: flex;
+  gap: 2px;
+  background: #e8ece3;
+  border-radius: 22px;
+  padding: 3px;
+}
+.mast nav button,
+.demomenu summary {
+  border-radius: 20px;
+  padding: 8px 15px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.mast nav button[aria-pressed="true"] {
+  background: #244e40;
+  color: white;
+}
+.demomenu {
+  justify-self: end;
+}
+.demomenu summary,
+.pingdrawer summary {
+  cursor: pointer;
+}
+.demomenu .controls {
+  position: absolute;
+  right: 0;
+  z-index: 5;
+  display: grid;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #cdd6ca;
+  border-radius: 12px;
+  box-shadow: 0 10px 28px #152c2720;
+}
+.simpledesk .stagegrid {
+  margin: 22px auto 0;
+}
+.simpledesk:not([data-focus="all"]) .stagegrid {
+  display: block;
+  max-width: 800px;
+}
+.simpledesk:not([data-focus="all"]) .stagegrid > * {
+  display: none;
+}
+.simpledesk[data-focus="organizer"] .command,
+.simpledesk[data-focus="maya"] aside:first-child,
+.simpledesk[data-focus="sam"] aside:last-child {
+  display: block;
+}
+.simpledesk:not([data-focus="all"]) .stagegrid aside {
+  max-width: 440px;
+  margin: auto;
+}
+.simpledesk:not([data-focus="all"]) .stagegrid aside > h2 {
+  display: none;
+}
+.simpledesk .command,
+.simpledesk .stagegrid aside {
+  height: calc(100dvh - 112px);
+  min-height: 420px;
+}
+.simpledesk[data-focus="organizer"] .command {
+  height: auto;
+  min-height: 0;
+}
+.simpledesk .command:has(> iframe) {
+  height: calc(100dvh - 112px);
+}
+.missioncover {
+  height: clamp(185px, 31vh, 310px);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: start;
+  color: white;
+  background:
+    linear-gradient(0deg, #112b22de, transparent 85%),
+    url('./beach-cleanup.webp') center 49% / cover;
+}
+.missioncover span {
+  font-weight: 650;
+  font-size: 13px;
+}
+.missioncover h1 {
+  font-size: clamp(34px, 4vw, 54px);
+}
+.simpledesk .operations {
+  padding: 18px clamp(16px, 3vw, 36px) 24px;
+}
+.simpledesk .operations form {
+  margin: 0;
+}
+.simpledesk .pingdrawer {
+  padding: 8px 20px;
+  border-bottom: 1px solid #dde4dc;
+  font-size: 13px;
+  color: #3b5348;
+}
+.pingdrawer summary {
+  padding: 6px;
+}
+.simpledesk .pingbar {
+  background: transparent;
+}
+.simpledesk .mapboard {
+  height: clamp(165px, 26vh, 300px);
+}
+.phone header {
+  background: transparent;
+  margin: 0 0 12px;
+  padding: 20px 0 12px;
+}
+.phone header h1 {
+  font-size: 32px;
+}
+.phone {
+  background: #faf9f4;
+  padding-inline: 18px;
+}
+.phone .panelnav {
+  margin-top: 0;
+}
+.taskcard {
+  border-top: 1px solid #cbd5c7;
+}
+.taskcard[data-job="shore"]:before {
+  content: "";
+  display: block;
+  height: 98px;
+  background: url('./beach-cleanup.webp') center 56% / cover;
+  margin: -15px -15px 14px;
+  border-radius: 12px 12px 0 0;
+}
+.taskcard .taskdetails {
+  margin: 10px 0;
+}
+.phone .help {
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+}
+.mapboard,
+.missioncover {
+  isolation: isolate;
+}
+@media (max-width: 650px) {
+  .simpledesk .mast {
+    grid-template-columns: 1fr auto;
+  }
+  .mast nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: space-around;
+  }
+  .demomenu {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .simpledesk .stagegrid {
+    margin-top: 12px;
+  }
+  .simpledesk[data-focus="all"] .stagegrid aside {
+    height: 650px;
+  }
+  .simpledesk .stagegrid aside {
+    height: calc(100dvh - 138px);
+  }
+}
+
+/* Community poster palette */
+:root {
+  --poster-ink: #22213b;
+  --poster-paper: #fffaf0;
+  --poster-yellow: #ffce63;
+  --poster-coral: #ee735d;
+  --poster-lilac: #d5c6fc;
+  --poster-blue: #a9d9ef;
+}
+body:has(.simpledesk, .rallyhome, .phone, .joinpage) {
+  background: #f8f4e9;
+  color: var(--poster-ink);
+}
+.simpledesk {
+  background: transparent;
+  padding-inline: clamp(12px, 4vw, 64px);
+}
+.simpledesk .mast,
+.rallyhome header {
+  color: var(--poster-ink);
+  border-color: #bcb5a9;
+}
+.brand {
+  font-style: italic;
+  font-size: 36px;
+  line-height: 1;
+}
+.brand span {
+  color: #c14034;
+}
+.mast nav {
+  background: #ede7d9;
+}
+.mast nav button,
+.demomenu summary {
+  color: var(--poster-ink);
+  min-height: 40px;
+}
+.mast nav button[aria-pressed="true"] {
+  background: var(--poster-ink);
+  color: white;
+}
+.mast nav button:nth-child(2)[aria-pressed="true"] {
+  background: var(--poster-lilac);
+  color: var(--poster-ink);
+}
+.mast nav button:nth-child(3)[aria-pressed="true"] {
+  background: var(--poster-blue);
+  color: var(--poster-ink);
+}
+.simpledesk:not([data-focus="all"]) .stagegrid {
+  max-width: 1060px;
+  margin-top: clamp(20px, 4vh, 44px);
+}
+.simpledesk .command,
+.simpledesk .stagegrid aside,
+.joinpage section {
+  border: 1.5px solid var(--poster-ink);
+  border-radius: 20px;
+  box-shadow: 4px 5px 0 #27243e;
+  background: var(--poster-paper);
+}
+.missionposter {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  background: var(--poster-yellow);
+  border-bottom: 1.5px solid var(--poster-ink);
+}
+.posterTitle {
+  padding: clamp(22px, 4vw, 52px);
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+.simpledesk .posterTitle h1,
+.rallyhome .homecover h1 {
+  font-family: Georgia, serif;
+  font-weight: 700;
+  letter-spacing: -0.08em;
+  line-height: 0.88;
+}
+.simpledesk .posterTitle h1 {
+  font-size: clamp(52px, 7vw, 108px);
+}
+.posterTitle h1 span {
+  color: #a33630;
+}
+.missionposter img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: 1.2;
+  object-fit: cover;
+  border-left: 1.5px solid var(--poster-ink);
+}
+.posterRoute {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 700;
+}
+.posterRoute i {
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+  border: 2px solid var(--poster-ink);
+  border-radius: 50%;
+  background: var(--poster-coral);
+}
+.simpledesk[data-stage="ready"] .operations form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: end;
+}
+.simpledesk .operations,
+.rallyhome .homecover > div {
+  color: var(--poster-ink);
+}
+.simpledesk .operations input:not([type="checkbox"]),
+.joinpage input,
+.phone input {
+  background: white;
+  border: 1px solid #a59bad;
+  border-radius: 9px;
+}
+.operations button.bg-accent,
+.phone button.bg-accent,
+.joinpage button.bg-accent,
+.homeprimary {
+  background: var(--poster-ink);
+  color: white;
+  border-radius: 10px;
+  padding-inline: 20px;
+}
+.simpledesk .mapboard {
+  background: #25273d;
+}
+.mapplace,
+.maplegend {
+  background: var(--poster-ink);
+  color: #fff6d8;
+}
+.mover[data-person="maya"] {
+  background: var(--poster-lilac);
+  color: var(--poster-ink);
+}
+.mover[data-person="sam"] {
+  background: var(--poster-blue);
+  color: var(--poster-ink);
+}
+.simpledesk:not([data-focus="all"]) .stagegrid aside {
+  max-width: 570px;
+}
+.phone {
+  background: var(--poster-paper);
+  color: var(--poster-ink);
+}
+.phone header {
+  border-bottom: 2px solid var(--poster-ink);
+}
+.phone header [role="img"] {
+  background: var(--poster-lilac);
+  color: var(--poster-ink);
+}
+.phone[data-person="sam"] header [role="img"] {
+  background: var(--poster-blue);
+}
+.phone header h1 {
+  font-weight: 700;
+  color: var(--poster-ink);
+}
+.phone .panelnav {
+  background: #eee7da;
+}
+.phone .panelnav [aria-pressed="true"] {
+  background: var(--poster-ink);
+  color: white;
+}
+.taskcard {
+  background: white;
+  border: 1px solid #aca4b3;
+  box-shadow: 0 3px 0 #dfd6c9;
+}
+.taskcard[data-job="shore"]:before {
+  background: url('./beach-cleanup.webp') 50% 42% / cover;
+  height: clamp(100px, 19vh, 175px);
+}
+.taskcard[data-job="drive"] {
+  border-top: 6px solid #629aba;
+}
+.phone .taskcard h2,
+.operations h3 {
+  color: var(--poster-ink);
+  font-weight: 700;
+}
+.phone .reason,
+.empty,
+.approval {
+  background: #fff1ce;
+}
+.phone .sharing[aria-checked="true"] {
+  background: #d6efd9;
+}
+.checkin,
+.simpledesk .pingbar {
+  background: #eee5ff;
+}
+.simpledesk .stagegrid aside > h2 {
+  color: var(--poster-ink);
+  background: var(--poster-lilac);
+}
+.simpledesk .stagegrid aside:last-child > h2 {
+  background: var(--poster-blue);
+}
+.simpledesk[data-focus="all"] .posterTitle {
+  padding: 16px;
+}
+.simpledesk[data-focus="all"] .posterTitle h1 {
+  font-size: 44px;
+}
+.simpledesk[data-focus="all"] .posterRoute {
+  font-size: 12px;
+}
+.rallyhome,
+.joinpage {
+  color: var(--poster-ink);
+}
+.rallyhome .homecover {
+  background: var(--poster-yellow);
+  border: 1.5px solid var(--poster-ink);
+  box-shadow: 4px 5px 0 var(--poster-ink);
+}
+.rallyhome .homecover p:not(.kicker),
+.homeother {
+  color: var(--poster-ink);
+}
+.rallyhome .homecover figure {
+  border-left: 1.5px solid var(--poster-ink);
+}
+.homecover figcaption {
+  background: var(--poster-ink);
+}
+.demolink {
+  background: var(--poster-blue);
+  border-color: var(--poster-ink);
+}
+.joinpage section {
+  border-top: 12px solid var(--poster-lilac);
+}
+@keyframes poster-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes draw-route {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes approved {
+  0% {
+    box-shadow: 0 0 0 0 #5fbd7480;
+  }
+  100% {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .missionposter,
+  .phone header,
+  .fieldmap,
+  .checkin,
+  .proof,
+  .approval,
+  .homecover,
+  .joinpage section {
+    animation: poster-in 320ms cubic-bezier(0.18, 0.75, 0.28, 1) both;
+  }
+  .routeTrace {
+    animation: draw-route 860ms ease-out both;
+  }
+  .pin-verified,
+  .taskcard[data-status="verified"] {
+    animation: approved 680ms ease-out;
+  }
+  .roster li {
+    animation: poster-in 240ms ease-out both;
+  }
+  .roster li:nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .roster li:nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .phone button,
+  .mast nav button,
+  .operations button,
+  .homeprimary,
+  .demolink {
+    transition:
+      transform 140ms ease,
+      background-color 160ms ease;
+  }
+  @media (hover: hover) {
+    .phone button:enabled:hover,
+    .operations button:enabled:hover,
+    .homeprimary:hover,
+    .demolink:hover {
+      transform: translateY(-2px);
+    }
+  }
+  .phone button:active,
+  .mast nav button:active,
+  .operations button:active {
+    transform: scale(0.98);
+  }
+}
+@media (max-width: 650px) {
+  .missionposter {
+    grid-template-columns: 1fr 40%;
+  }
+  .posterTitle {
+    padding: 18px 12px;
+    gap: 14px;
+  }
+  .simpledesk .posterTitle h1 {
+    font-size: clamp(38px, 9.2vw, 60px);
+  }
+  .posterRoute {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .missionposter img {
+    aspect-ratio: auto;
+    object-position: 52% center;
+  }
+  .simpledesk[data-stage="ready"] .operations form {
+    grid-template-columns: 1fr;
+  }
+  .simpledesk .mast nav button {
+    padding-inline: 11px;
+  }
+  .rallyhome .homecover figure {
+    border-left: 0;
+    border-top: 1.5px solid var(--poster-ink);
+  }
+}
+
+.crewDialog,.mapDialog{padding:0;color:var(--poster-ink);background:var(--poster-paper);border:1px solid var(--poster-ink);margin:auto}
+.crewDialog::backdrop,.mapDialog::backdrop{background:#201e33a8}
+.crewDialog{width:min(390px,92vw);border-radius:18px;padding:16px}
+.crewDialog header,.crewRow{display:flex;align-items:center;gap:12px}
+.crewDialog header{justify-content:space-between;margin-bottom:8px}.crewDialog h2{font:700 25px Georgia,serif}
+.crewDialog header button{width:42px;height:42px;font-size:24px}
+.crewRow{width:100%;padding:12px 4px;text-align:left;border-top:1px solid #d9d2c8}
+.crewRow small{display:block;color:#535165}.crewRow>span:last-child:not(:nth-child(2)){margin-left:auto}
+.crewInitial{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#d3c5f4;font-weight:750}
+.crewInitial[data-person=sam]{background:#abd8ed}.crewInitial[data-person=noor]{background:#ffdb91}
+.mapViewer{position:relative}.expandMap{position:absolute;right:10px;top:10px;z-index:1;border:1px solid #c8c4cd;border-radius:30px;background:#fffaf0;color:#242337;font-weight:700;font-size:13px;padding:9px 12px}
+.mapDialog{width:100vw;height:100dvh;max-width:none;max-height:none;border:0}
+.mapDialog .mapboard,.mapDialog .miniAtlas{height:100%;width:100%;margin:0;border-radius:0}
+.phone .mapViewer .miniAtlas{margin-top:0}
+.taskMeta,.fileName{font-size:14px;line-height:1.45;color:#504d59}.fileName{overflow-wrap:anywhere}
+.phone .taskcard:before{display:none}
+.phone label.photoPick{position:relative;display:grid;place-items:center;background:#272539;color:white;min-height:46px;border-radius:10px;cursor:pointer}
+.phone label.photoPick:focus-within{outline:3px solid #aa771c;outline-offset:3px}
+.phone .photoPick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0;margin:0;cursor:pointer}
+.taskcard form:has(.fileName) .photoPick{background:#f2edf7;color:#29243b}
+@media(prefers-reduced-motion:no-preference){.crewDialog[open],.mapDialog[open]{animation:poster-in 180ms ease-out}}
