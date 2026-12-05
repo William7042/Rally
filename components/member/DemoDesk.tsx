@@ -3,6 +3,8 @@ import { useEffect, useState, useRef } from "react";
 import { MapViewer } from "./MapViewer";
 import { RehearsalMap } from "./RehearsalMap";
 import Image from "next/image";
+import Link from "next/link";
+import { RallyLogo } from "@/components/ui/SiteHeader";
 import poster from "./beach-cleanup.webp";
 import { Button, StatusBadge } from "@/components/ui";
 import {
@@ -59,9 +61,11 @@ export default function DemoDesk() {
   return (
     <main className="desk simpledesk" data-focus={focus} data-stage={s.stage}>
       <header className="mast">
-        <span className="brand">
-          Rally<span>↗</span>
-        </span>
+        <div className="demoBrand"><RallyLogo />
+          {focus !== "organizer" || real
+            ? <button className="rallyBack" onClick={()=>{setReal(false);setFocus("organizer")}}>← Back to mission</button>
+            : <Link className="rallyBack" href="/">← Back to home</Link>}
+        </div>
         <nav aria-label="Demo view">
           <button aria-pressed={focus==="organizer"} onClick={()=>setFocus("organizer")}>Mission</button>
           <button aria-haspopup="dialog" aria-pressed={focus==="maya"||focus==="sam"} onClick={()=>team.current?.showModal()}>Crew</button>

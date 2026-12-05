@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSession, signIn, joinGroup } from "@/lib/data";
 import { Button } from "@/components/ui";
@@ -31,9 +30,6 @@ export default function JoinVolunteer({
   }, []);
   return (
     <main className="joinpage">
-      <Link className="brand" href="/">
-        Rally<span>↗</span>
-      </Link>
       <section>
         <p className="kicker">Volunteer access</p>
         <h1>Join your group</h1>

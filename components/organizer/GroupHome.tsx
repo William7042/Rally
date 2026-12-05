@@ -6,7 +6,7 @@ import { Button, Card, Chip } from "@/components/ui";
 import { createGroup, getMyGroups, getSession, signIn, signUp } from "@/lib/data";
 import type { Group, MissionType } from "@/lib/types";
 import { errorMessage, MISSION_TYPES, needsSignIn, showSimulated, typeLabel } from "./format";
-import { LightPage, lightField, lightPlainButton, LoadingNote, Problem, SimulatedBanner, TextLink } from "./ScreenState";
+import { LightPage, lightField, lightPlainButton, LoadingNote, Problem, SimulatedBanner } from "./ScreenState";
 
 function authNextStep(message: string): string {
   if (/already exists/i.test(message)) return "Sign in with that email instead.";
@@ -105,7 +105,7 @@ export function GroupHome() {
   if (signedOut) {
     return (
       <LightPage>
-        <TextLink href="/">Rally home</TextLink>
+
         <div className="mt-8 max-w-lg">
           <SimulatedBanner show={showSimulated()} />
           <h1 className="mt-4 text-4xl font-bold tracking-tight">Organizer</h1>
@@ -169,7 +169,7 @@ export function GroupHome() {
   if (error) {
     return (
       <LightPage>
-        <TextLink href="/">Rally home</TextLink>
+
         <div className="mt-8">
           <Problem message={error} onRetry={() => setAttempt((value) => value + 1)} />
         </div>
@@ -179,7 +179,7 @@ export function GroupHome() {
 
   return (
     <LightPage>
-      <TextLink href="/">Rally home</TextLink>
+
       <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
         <div>
           <SimulatedBanner show={showSimulated(...groups.map((group) => group.name))} />

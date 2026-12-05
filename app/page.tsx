@@ -5,12 +5,6 @@ import { enabled } from "@/components/member/rehearsal";
 export default function HomePage() {
   return (
     <main className="rallyhome">
-      <header>
-        <span className="brand">
-          Rally<span>↗</span>
-        </span>
-        <Link href="/organizer">Organizer workspace ↗</Link>
-      </header>
       <section className="homecover">
         <div>
           <p className="kicker">Volunteer workspace</p>

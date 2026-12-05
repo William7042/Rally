@@ -407,3 +407,10 @@ a:focus-visible {
     transition: none;
   }
 }
+
+.siteMast,.demoBrand{display:flex;align-items:center;gap:16px}
+.siteMast{justify-content:space-between;padding:12px clamp(16px,4vw,64px);background:#f8f4e9;color:#22213b;border-bottom:1px solid #bcb5a9}
+.siteMast a,.demoBrand a{text-decoration:none}
+.siteMast>a:last-child:not(.brand),.rallyBack{font:650 14px/1.2 system-ui;color:#363347;display:inline-flex;align-items:center;min-height:42px}
+.siteMast a:hover,.rallyBack:hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:650px){.demoBrand{gap:10px}.demoBrand .rallyBack{font-size:12px}}
