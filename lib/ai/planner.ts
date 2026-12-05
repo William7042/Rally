@@ -7,10 +7,10 @@ import {
 } from "./external";
 import { fallbackPlan } from "./fallback";
 import {
-  MAX_STEPS, MAX_TASKS, PLAN_SAFETY, cloneBusy, repairTask, reserve, taskErrors, taskOut, toPlanTask, type TaskOut,
+  MAX_STEPS, MAX_TASKS, PLAN_SAFETY, cloneBusy, repairTask, reserve, shape, taskErrors, taskOut, toPlanTask, type TaskOut,
 } from "./plan";
 import type { MissionContext, Store } from "./store";
-import { memberView, missionTools } from "./tools";
+import { candidatesFor, missionTools } from "./tools";
 
 export const planOut = z.object({
   summary: z.string(),
@@ -55,17 +55,50 @@ export function planInstructions(ctx: MissionContext) {
 
 Return JSON only, matching the schema. Rules:
 - At most ${MAX_TASKS} tasks; aim for 3–6. Each task has at most ${MAX_STEPS} short steps INCLUDING a proof step, so if "proof" is set use at most ${MAX_STEPS - 1} steps.
+- Size tasks to the team you're given (team summary), and set requires (transport, lifting, certs) to what the task really needs.
 - Every task starts and ends inside the mission window (${ctx.mission.starts_at} to ${ctx.mission.ends_at}). Times are ISO 8601 with offset.
 - "proof" says what photo shows the task is done, e.g. "Crates stacked at the shelter door". Use "" when no photo is needed.
 - "use_by" is an ISO time for food tasks (when the food must be used or handed over), otherwise "".
-- Assign people only from find_candidates results, never more than people_needed, each with a one-line "why you" reason that names a real fact (skill, vehicle, distance, language). Pass everyone you've already placed in already_assigned_in_this_plan so work is shared fairly.
-- If find_candidates returns nobody, leave assignees empty and add a warning.
-- Use real places: the mission point, find_places results, or geocode results. Name places plainly.
+- Leave "assignees" empty. Rally picks people in the next step.
+- Use real places: the mission point or the places in checked_data. Call geocode only for a named place you don't have.
 - Choose times using the weather, alerts and tides you were given and explain the choice in why_this_time, naming the source.
 - Put anything uncertain or "not checked" in warnings.
 - ${PLAN_SAFETY}
 - ${DATA_RULE}
-Work quickly: you have about ${8} tool calls. Call find_candidates once per task.`;
+Be quick: most plans need no tool calls at all.`;
+}
+
+export function teamInstructions() {
+  return `You are Rally's team picker. For each task, choose who does it from that task's candidates only. Candidates already passed every hard rule; a higher score is a better fit.
+- Pick exactly people_needed people when there are enough candidates; otherwise pick everyone available and say so in warnings.
+- Don't put the same person on two tasks that overlap in time, and spread work fairly.
+- Write a one-line "why you" reason for each person that names a real fact from their candidate entry (skill, vehicle, distance, language). Keep it under 15 words.
+- ${DATA_RULE}`;
+}
+
+export const teamOut = z.object({
+  tasks: z.array(z.object({ task: z.number().int(), assignees: z.array(z.object({ user_id: z.string(), reason: z.string() })) })),
+  warnings: z.array(z.string()),
+});
+
+/** Counts the model needs to size tasks, without anyone's personal details. */
+export function teamSummary(ctx: MissionContext) {
+  const ms = ctx.members;
+  const count = (f: (m: (typeof ms)[number]) => boolean) => ms.filter(f).length;
+  const certs: Record<string, number> = {};
+  for (const m of ms) for (const c of m.certs) certs[c] = (certs[c] ?? 0) + 1;
+  const skills: Record<string, number> = {};
+  for (const m of ms) for (const k of m.skills) skills[k] = (skills[k] ?? 0) + 1;
+  return {
+    members: ms.length,
+    with_car_or_truck: count((m) => m.transport === "car" || m.transport === "truck"),
+    with_bike: count((m) => m.transport === "bike"),
+    can_lift_heavy: count((m) => m.lifting === "heavy"),
+    no_lifting: count((m) => m.lifting === "none"),
+    under_18: count((m) => m.age_band === "minor"),
+    certs, skills,
+    languages: [...new Set(ms.flatMap((m) => m.languages))],
+  };
 }
 
 export function planInput(ctx: MissionContext, facts: Record<string, unknown>) {
@@ -75,7 +108,7 @@ export function planInput(ctx: MissionContext, facts: Record<string, unknown>) {
       type: ctx.mission.type, lat: ctx.mission.lat, lng: ctx.mission.lng,
       starts_at: ctx.mission.starts_at, ends_at: ctx.mission.ends_at,
     },
-    members: ctx.members.map(memberView),
+    team: teamSummary(ctx),
     checked_data: facts,
   });
 }
@@ -93,6 +126,11 @@ export function validatePlan(plan: PlanOut, ctx: MissionContext): string[] {
     reserve(taken, t);
   });
   return errors;
+}
+
+/** Phase 1 checks: everything except who is on each task. */
+export function validateTasks(plan: PlanOut, ctx: MissionContext): string[] {
+  return validatePlan({ ...plan, tasks: plan.tasks.map((t) => ({ ...t, assignees: [] })) }, ctx);
 }
 
 /** save_draft_plan: repair what is still wrong, then store a pending plan_version. */
@@ -140,27 +178,68 @@ export async function runPlanner(missionId: UUID, store: Store, options: { clien
     await store.log(missionId, "planner", "No OpenAI key set: using the saved fallback plan.");
     return useFallback(ctx, store, started, "AI is not configured");
   }
+  let draft: PlanOut;
   try {
     const facts = await gatherFacts(ctx, store);
-    const result = await runAgent({
+    const tasks = await runAgent({
       name: "rally_plan",
       missionId,
       store,
       instructions: planInstructions(ctx),
       input: planInput(ctx, facts),
-      tools: missionTools(ctx).filter((t) => t.name !== "get_mission_state"),
+      tools: missionTools(ctx).filter((t) => ["geocode", "find_places", "get_route"].includes(t.name)),
+      maxToolCalls: 4,
       schema: planOut,
-      validate: (plan) => validatePlan(plan, ctx),
+      validate: (plan) => validateTasks(plan, ctx),
       client: options.client,
-      deadlineMs: options.deadlineMs ?? 40_000,
+      deadlineMs: options.deadlineMs ?? 26_000,
     });
-    const { id, warnings } = await saveDraftPlan(result.output, ctx, store);
-    return { plan_version_id: id, fallback: false, warnings, seconds: (Date.now() - started) / 1000 };
+    draft = { ...tasks.output, tasks: tasks.output.tasks.map((t) => ({ ...t, assignees: [] })) };
   } catch (error) {
     const reason = error instanceof Error ? error.message : "unknown error";
     await store.log(missionId, "planner", `AI planning failed (${reason}); using the saved fallback plan.`);
     return useFallback(ctx, store, started, reason);
   }
+
+  // Phase 2: code finds who qualifies; the model picks teams and writes reasons.
+  const shortlists = draft.tasks.slice(0, MAX_TASKS).map((t, i) => {
+    const found = candidatesFor(ctx, shape(t));
+    void store.log(missionId, "find_candidates", found.log);
+    return {
+      task: i, title: t.title, starts_at: t.starts_at, minutes: t.minutes, people_needed: t.people_needed,
+      candidates: (found.output as { candidates: unknown[] }).candidates,
+    };
+  });
+  let plan = draft;
+  try {
+    const remaining = Math.max(8_000, (options.deadlineMs ?? 40_000) - (Date.now() - started));
+    const team = await runAgent({
+      name: "rally_team",
+      missionId,
+      store,
+      instructions: teamInstructions(),
+      input: JSON.stringify({ tasks: shortlists }),
+      tools: [],
+      schema: teamOut,
+      validate: (picks) => validatePlan(withTeams(draft, picks), ctx),
+      client: options.client,
+      deadlineMs: remaining,
+    });
+    plan = withTeams(draft, team.output);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "unknown error";
+    await store.log(missionId, "planner", `AI team picking failed (${reason}); Rally's rules picked the teams.`);
+  }
+  const { id, warnings } = await saveDraftPlan(plan, ctx, store);
+  return { plan_version_id: id, fallback: false, warnings, seconds: (Date.now() - started) / 1000 };
+}
+
+function withTeams(draft: PlanOut, picks: z.infer<typeof teamOut>): PlanOut {
+  return {
+    ...draft,
+    warnings: [...draft.warnings, ...picks.warnings],
+    tasks: draft.tasks.map((t, i) => ({ ...t, assignees: picks.tasks.find((p) => p.task === i)?.assignees ?? [] })),
+  };
 }
 
 async function useFallback(ctx: MissionContext, store: Store, started: number, reason: string): Promise<PlanResult> {

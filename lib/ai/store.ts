@@ -115,6 +115,7 @@ export class MockStore implements Store {
   }
 
   async log(missionId: UUID, tool: string, summary: string) {
+    if (process.env.NODE_ENV !== "test" && !process.env.NODE_TEST_CONTEXT) console.log(`[rally ai] ${tool}: ${summary}`);
     this.state.agent_log.push({ id: crypto.randomUUID(), mission_id: missionId, tool, summary, created_at: new Date().toISOString() });
   }
 

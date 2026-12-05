@@ -60,7 +60,8 @@ export const modelName = () => process.env.OPENAI_MODEL || DEFAULT_MODEL;
 
 let shared: ModelClient | undefined;
 export function defaultClient(): ModelClient {
-  shared ??= new OpenAI() as unknown as ModelClient;
+  // One retry at most: the agent has its own deadline and a fallback, so long SDK retries only make the demo wait.
+  shared ??= new OpenAI({ maxRetries: 1, timeout: 30_000 }) as unknown as ModelClient;
   return shared;
 }
 
@@ -117,7 +118,7 @@ export async function runAgent<T>(run: AgentRun<T>): Promise<AgentResult<T>> {
       tools: toolCalls < maxCalls && tools.length ? tools : undefined,
       text: { format: zodTextFormat(run.schema as never, run.name) },
       ...(process.env.OPENAI_REASONING_EFFORT ? { reasoning: { effort: process.env.OPENAI_REASONING_EFFORT } } : {}),
-    }, { timeout: remaining });
+    }, { timeout: Math.min(remaining, 30_000) });
 
     input.push(...toResponseInputItems(response.output as never));
     const calls = response.output.filter((item) => item.type === "function_call");

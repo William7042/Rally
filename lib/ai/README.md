@@ -8,7 +8,8 @@ All four follow CONTRACT.md. They may also return extra fields, which clients ca
 
 | Route | Returns | Notes |
 | --- | --- | --- |
-| `POST /api/missions/:id/plan` | `{plan_version_id, fallback, warnings}` | Organizer only. Saves a pending plan_version of up to 8 `add` changes. |
+| `POST /api/missions/:id/plan` | `{plan_version_id, fallback, warnings}` | Organizer only. Saves a pending plan_version of up to 8 `add` changes. Two quick model calls: first the tasks, then teams picked from code-made shortlists. |
+| `GET /api/missions/:id/plan` | `{plan, agent_log}` | Mock mode only, for testing: the latest plan and the AI's activity lines. |
 | `POST /api/missions/:id/replan` `{reason}` | `{plan_version_id, ai, warnings}` | Organizer only. Changes only affected tasks and never verified ones. People who already accepted stay on. |
 | `POST /api/help` `{group_id, message}` | `{reply, suggestions[≤3]}` | Only open tasks the member passes every hard rule for, nearest and most useful first. |
 | `POST /api/submissions/:id/check` | `{ai_verdict, ai_note}` | Advisory only. Also saved on the submission. |

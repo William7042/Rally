@@ -68,27 +68,31 @@ function breadPlan(store: MockStore, driver: string): PlanOut {
   };
 }
 
-test("bread goal: tools run, a bad assignment is sent back once, and a valid plan is saved", async () => {
+test("bread goal: tasks first, then teams; a bad pick is sent back once, and a valid plan is saved", async () => {
   const store = new MockStore();
-  // First draft puts a 15-year-old on the driving task; the fix uses Sam (truck).
+  const draft = breadPlan(store, user(101));
+  const tasksOnly = { ...draft, tasks: draft.tasks.map((t) => ({ ...t, assignees: [] })) };
+  const picks = (driver: string) => ({ warnings: [], tasks: draft.tasks.map((t, i) => ({ task: i, assignees: i === 1 ? [{ user_id: driver, reason: "Has a vehicle." }] : t.assignees })) });
+  // Draft 1 asks for a place, then answers; the team picker first puts a 15-year-old on the driving task.
   const ai = model([
-    () => call("find_candidates", {
-      title: "Drive bread to the shelter", steps: [], lat: 40.73, lng: -73.99,
-      starts_at: store.state.missions[0].starts_at, minutes: 45, people_needed: 1,
-      requires: { transport: "car", lifting: "light", certs: [] }, already_assigned_in_this_plan: [],
-    }),
-    () => answer(breadPlan(store, user(104))),
-    () => answer(breadPlan(store, user(101))),
+    () => call("geocode", { query: "Bowery Mission, New York" }),
+    () => answer(tasksOnly),
+    () => answer(picks(user(104))),
+    () => answer(picks(user(101))),
   ]);
   const started = Date.now();
   const result = await runPlanner(SCENARIO.breadMission, store, { client: ai });
   assert.equal(result.fallback, false);
   assert.ok(Date.now() - started < 45_000);
 
-  // The tool result reached the model, and the retry message named the problem.
+  // The tool result reached the model as "not checked" (offline), never a made-up value.
   const toolOutput = ai.bodies[1].input.find((i) => i.type === "function_call_output");
-  assert.match(String(toolOutput?.output), /Sam Rivera/);
-  const retry = ai.bodies[2].input.at(-1) as { content: string };
+  assert.match(String(toolOutput?.output), /not checked/);
+  // The team picker only saw people who passed the hard rules, and the retry named the problem.
+  const shortlist = JSON.parse((ai.bodies[2].input[0] as { content: string }).content) as { tasks: { candidates: { user_id: string }[] }[] };
+  assert.ok(!shortlist.tasks[1].candidates.some((c) => c.user_id === user(104)));
+  assert.ok(shortlist.tasks[1].candidates.some((c) => c.user_id === user(101)));
+  const retry = ai.bodies[3].input.at(-1) as { content: string };
   assert.match(retry.content, /under 18: no driving tasks/);
 
   const plan = store.state.plan_versions.find((p) => p.id === result.plan_version_id)!;
@@ -106,6 +110,7 @@ test("bread goal: tools run, a bad assignment is sent back once, and a valid pla
 
   const log = store.state.agent_log.filter((l) => l.mission_id === SCENARIO.breadMission).map((l) => `${l.tool}: ${l.summary}`);
   assert.ok(log.some((l) => /^get_weather: .*not checked/i.test(l)), log.join("\n"));
+  assert.ok(log.some((l) => /^geocode: /.test(l)));
   assert.ok(log.some((l) => /^find_candidates: Found \d+ qualified/.test(l)));
   assert.ok(log.some((l) => /^check: /.test(l)));
   assert.ok(log.some((l) => /^save_draft_plan: Saved draft plan: 3 tasks/.test(l)));
@@ -124,7 +129,7 @@ test("beach goal with 15 people: big team filled, no double-booking, minors with
       { ...base, title: "Haul bags", starts_at: at(m.starts_at, 140), minutes: 40, people_needed: 1, requires: { transport: "car", lifting: "heavy", certs: [] }, steps: ["Load bags"], proof: "Bags loaded" },
     ],
   };
-  const result = await runPlanner(SCENARIO.beachMission, store, { client: model([() => answer(plan)]) });
+  const result = await runPlanner(SCENARIO.beachMission, store, { client: model([() => answer(plan), () => answer({ tasks: [], warnings: [] })]) });
   const saved = store.state.plan_versions.find((p) => p.id === result.plan_version_id)!;
   approvalSchema.parse({ approve: true, changes: saved.changes });
   const tasks = saved.changes.changes.map((c) => (c.op === "add" ? c.task : null)!);
@@ -146,7 +151,11 @@ test("beach goal with 15 people: big team filled, no double-booking, minors with
 
 test("driver dropout: replan refills only that task with another qualified driver", async () => {
   const store = new MockStore();
-  const first = await runPlanner(SCENARIO.breadMission, store, { client: model([() => answer(breadPlan(store, user(101)))]) });
+  const draft = breadPlan(store, user(101));
+  const first = await runPlanner(SCENARIO.breadMission, store, { client: model([
+    () => answer(draft),
+    () => answer({ warnings: [], tasks: draft.tasks.map((t, i) => ({ task: i, assignees: t.assignees })) }),
+  ]) });
   store.applyPlan(first.plan_version_id);
   const mine = (title: string) => store.state.tasks.find((t) => t.mission_id === SCENARIO.breadMission && t.title === title)!;
   const drive = mine("Drive bread to the shelter");
