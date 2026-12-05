@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Change, PlanChanges, PlanTask, Task, UUID } from "../types";
 import { DATA_RULE, asData, hasModel, runAgent, type ModelClient } from "./agent";
 import { describeExternal, getAlerts, getWeather } from "./external";
-import { PLAN_SAFETY, cloneBusy, repairTask, reserve, taskErrors, taskOut, toPlanTask, type TaskOut } from "./plan";
+import { PLAN_SAFETY, TIME_RULE, localTime, zone, cloneBusy, repairTask, reserve, taskErrors, taskOut, toPlanTask, type TaskOut } from "./plan";
 import type { MissionContext, Store } from "./store";
 import { memberView, missionState, missionTools } from "./tools";
 
@@ -175,7 +175,8 @@ export async function runReplan(missionId: UUID, reason: string, store: Store, o
 
 - Only change the affected tasks listed. Never change verified tasks. Leave everything else alone.
 - For a dropout, use op "reassign" with task_id and task: null, OR op "update" with the full corrected task. Find replacements with find_candidates, passing the task's task_id (people who declined are left out for you) and give each new person a one-line "why you" reason.
-- If the reason is a warning or hazard (real or marked SIMULATED), move or cancel tasks in the affected area, add a safety step where people stay, and say what changed in "why". Keep the word "Simulated" for drills.
+- If the reason is a warning or hazard (real or marked SIMULATED), change only the tasks inside the warned area or whose route crosses it. Prefer moving them to a safe site (the hub, a staging site, or remote work) over cancelling. Tasks at sites the reason says are safe keep running, with one added safety step if useful. Say what changed in "why". Keep the word "Simulated" for drills.
+- ${TIME_RULE()}
 - Use "cancel" only when a task can't be done safely. Use "add" (task_id "") only when a new task is truly needed.
 - People who already accepted stay on their task.
 - Keep each task's existing steps unless the change requires new ones; at most 5 steps including proof.
@@ -186,6 +187,8 @@ export async function runReplan(missionId: UUID, reason: string, store: Store, o
           reason: asData("replan reason", reason),
           affected: [...affected].map(([task_id, why]) => ({ task_id, why })),
           state: missionState(ctx),
+          local_time_zone: zone(),
+          mission_window_local: `${localTime(ctx.mission.starts_at)} to ${localTime(ctx.mission.ends_at)}`,
           members: ctx.members.map(memberView),
           checked_data: {
             weather: weather.ok ? { source: weather.source, fetched_at: weather.fetched_at, summary: weather.data.summary } : weather.note,

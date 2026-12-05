@@ -52,7 +52,8 @@ export const POST = aiRoute(async (request) => {
     }
     case "alert": {
       // A drill, clearly labeled: the replanner treats it as a hazard but must keep the word "Simulated".
-      const reason = "SIMULATED flood warning (drill, not a real alert): coastal flooding expected along the Red Hook waterfront for the next 3 hours. Keep volunteers away from the waterfront.";
+      const reason = "SIMULATED flood warning (drill, not a real alert): coastal flooding expected within 2 blocks of the Red Hook waterfront for the next 3 hours. "
+        + "The supply hub at the community center is outside the warned area and stays open. Move any work or delivery routes along the waterfront; keep volunteers away from the water.";
       const result = await runReplan(input.mission_id, reason, store);
       return { ok: true, message: "Sent a SIMULATED flood warning to the replanner. Approve the result to apply it.", ...result };
     }
