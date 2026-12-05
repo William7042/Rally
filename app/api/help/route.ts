@@ -1,13 +1,13 @@
-import { demo } from "@/lib/data/fixtures";
+import { z } from "zod";
+import { aiRoute, body, requireRole } from "@/lib/ai/http";
+import { runHelp } from "@/lib/ai/help";
 
-export function POST() {
-  return Response.json({
-    reply: "Simulated reply: Here's a task from the demo mission.",
-    suggestions: [
-      {
-        task_id: demo.tasks[0].id,
-        why: "This task is part of the active demo mission.",
-      },
-    ],
-  });
-}
+export const maxDuration = 30;
+
+const schema = z.object({ group_id: z.uuid(), message: z.string().trim().max(1000).default("") });
+
+export const POST = aiRoute(async (request, { store, userId }) => {
+  const { group_id, message } = await body(request, schema);
+  await requireRole(store, group_id, userId, "member");
+  return runHelp(group_id, userId, message, store);
+});
